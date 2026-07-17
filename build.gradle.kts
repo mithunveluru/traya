@@ -1,0 +1,42 @@
+plugins {
+    id("com.diffplug.spotless") version "7.0.4" apply false
+}
+
+subprojects {
+    // aggregator dirs hold no code
+    if (childProjects.isNotEmpty()) return@subprojects
+
+    apply(plugin = "java-library")
+    apply(plugin = "checkstyle")
+    apply(plugin = "com.diffplug.spotless")
+
+    group = "com.traya"
+    version = "0.1.0-SNAPSHOT"
+
+    repositories {
+        mavenCentral()
+    }
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    extensions.configure<com.diffplug.gradle.spotless.SpotlessExtension> {
+        java {
+            target("src/**/*.java")
+            palantirJavaFormat()
+            removeUnusedImports()
+        }
+    }
+
+    extensions.configure<CheckstyleExtension> {
+        toolVersion = "10.21.1"
+        configFile = rootProject.file("config/checkstyle/checkstyle.xml")
+    }
+
+    tasks.withType<Test> {
+        useJUnitPlatform()
+    }
+}

@@ -1,0 +1,15 @@
+#!/bin/sh
+subject=$(head -1 "$1")
+words=$(echo "$subject" | wc -w)
+if [ "$words" -gt 7 ]; then
+  echo "commit-msg: subject must be 7 words or fewer" >&2
+  exit 1
+fi
+if echo "$subject" | grep -q '[.:;,!?]'; then
+  echo "commit-msg: no punctuation in the subject" >&2
+  exit 1
+fi
+if grep -qi 'claude' "$1"; then
+  echo "commit-msg: no ai attribution in commit messages" >&2
+  exit 1
+fi

@@ -1,0 +1,6 @@
+*.md
+gradle/
+gradlew
+infrastructure/
+.githooks/
+pnpm-lock.yaml
