@@ -15,17 +15,40 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    healthcheck:
+      test: /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:3.9.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    volumes:
+      - ./kafka/create-topics.sh:/create-topics.sh:ro
+    entrypoint: ["/bin/sh", "/create-topics.sh"]
+    restart: "no"
 
   schema-registry:
     image: confluentinc/cp-schema-registry:7.8.0
     depends_on:
-      - kafka
+      kafka:
+        condition: service_healthy
     ports:
       - "8081:8081"
     environment:
       SCHEMA_REGISTRY_HOST_NAME: schema-registry
       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:19092
       SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    healthcheck:
+      test: curl -sf http://localhost:8081/subjects >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
 
   clickhouse:
     image: clickhouse/clickhouse-server:24.8
@@ -36,6 +59,27 @@ services:
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-traya}
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-traya}
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-traya}
+    healthcheck:
+      test: clickhouse-client -q "SELECT 1" >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:24.8
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-traya}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-traya}
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:-traya}
+    volumes:
+      - ./clickhouse/migrate.sh:/migrate.sh:ro
+      - ../migrations/clickhouse:/migrations:ro
+    entrypoint: ["/bin/sh", "/migrate.sh"]
+    restart: "no"
 
   postgres:
     image: postgres:16
@@ -46,8 +90,65 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-traya}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-traya}
       POSTGRES_DB: ${POSTGRES_DB:-traya}
+    healthcheck:
+      test: pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  flyway:
+    image: flyway/flyway:10
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-traya}
+      FLYWAY_USER: ${POSTGRES_USER:-traya}
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:-traya}
+    volumes:
+      - ../migrations/postgres:/flyway/sql:ro
+    command: migrate
+    restart: "no"
 
   redis:
     image: redis:7
     ports:
       - "6379:6379"
+    healthcheck:
+      test: redis-cli ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: wget -qO- http://localhost:9090/-/healthy >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    depends_on:
+      - prometheus
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: wget -qO- http://localhost:3000/api/health >/dev/null
+      interval: 10s
+      timeout: 5s
+      retries: 12
