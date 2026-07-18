@@ -7,6 +7,7 @@ include(
     "services:telemetry-gateway",
     "services:stream-processor",
     "services:intelligence",
+    "services:intelligence:app",
     "services:intelligence:detection",
     "services:intelligence:dependency",
     "services:intelligence:correlation",

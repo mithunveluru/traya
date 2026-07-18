@@ -1,0 +1,9 @@
+# no localhost fallbacks, prod must be configured explicitly
+traya:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+
+management:
+  endpoint:
+    health:
+      show-details: never

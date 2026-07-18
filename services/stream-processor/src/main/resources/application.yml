@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: stream-processor
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/traya}
+    username: ${CLICKHOUSE_USER:traya}
+    password: ${CLICKHOUSE_PASSWORD:traya}
+    driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+server:
+  port: 8082
+
+traya:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        liveness:
+          include: livenessState
+          additional-path: server:/health
+        readiness:
+          include: readinessState,kafka,db,redis
+          additional-path: server:/ready
+  metrics:
+    tags:
+      application: ${spring.application.name}

@@ -1,0 +1,11 @@
+# no localhost fallbacks, prod must be configured explicitly
+spring:
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+
+management:
+  endpoint:
+    health:
+      show-details: never

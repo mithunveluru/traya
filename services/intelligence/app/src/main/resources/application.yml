@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: intelligence
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5433/traya}
+    username: ${POSTGRES_USER:traya}
+    password: ${POSTGRES_PASSWORD:traya}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+server:
+  port: 8083
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+      group:
+        liveness:
+          include: livenessState
+          additional-path: server:/health
+        readiness:
+          include: readinessState,db,redis
+          additional-path: server:/ready
+  metrics:
+    tags:
+      application: ${spring.application.name}

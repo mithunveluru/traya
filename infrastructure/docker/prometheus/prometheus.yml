@@ -9,7 +9,7 @@ scrape_configs:
   - job_name: traya-services
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["host.docker.internal:8080"]
+      - targets: ["host.docker.internal:8085"]
         labels:
           service: telemetry-gateway
       - targets: ["host.docker.internal:8082"]
