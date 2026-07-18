@@ -1,0 +1,30 @@
+{
+  "type": "record",
+  "name": "Signal",
+  "namespace": "com.traya.schema.avro",
+  "doc": "Canonical telemetry signal, one schema for metrics logs and traces",
+  "fields": [
+    { "name": "tenant_id", "type": "string" },
+    { "name": "service_name", "type": "string" },
+    { "name": "service_version", "type": ["null", "string"], "default": null },
+    {
+      "name": "signal_type",
+      "type": {
+        "type": "enum",
+        "name": "SignalKind",
+        "symbols": ["METRIC", "LOG", "TRACE"]
+      }
+    },
+    { "name": "name", "type": "string" },
+    { "name": "timestamp_unix_nano", "type": "long" },
+    { "name": "value", "type": ["null", "double"], "default": null },
+    { "name": "body", "type": ["null", "string"], "default": null },
+    { "name": "attributes", "type": { "type": "map", "values": "string" }, "default": {} },
+    { "name": "trace_id", "type": ["null", "string"], "default": null },
+    { "name": "span_id", "type": ["null", "string"], "default": null },
+    { "name": "parent_span_id", "type": ["null", "string"], "default": null },
+    { "name": "duration_nanos", "type": ["null", "long"], "default": null },
+    { "name": "status_code", "type": ["null", "string"], "default": null },
+    { "name": "idempotency_key", "type": "string" }
+  ]
+}

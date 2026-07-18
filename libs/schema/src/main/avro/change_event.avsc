@@ -1,0 +1,22 @@
+{
+  "type": "record",
+  "name": "ChangeEvent",
+  "namespace": "com.traya.schema.avro",
+  "doc": "Deploy config infra flag or app change, primary correlation input",
+  "fields": [
+    { "name": "tenant_id", "type": "string" },
+    { "name": "service_name", "type": "string" },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "ChangeType",
+        "symbols": ["DEPLOY", "CONFIG", "INFRA", "FLAG", "APP"]
+      }
+    },
+    { "name": "version", "type": ["null", "string"], "default": null },
+    { "name": "payload", "type": { "type": "map", "values": "string" }, "default": {} },
+    { "name": "occurred_at_epoch_millis", "type": "long" },
+    { "name": "idempotency_key", "type": "string" }
+  ]
+}

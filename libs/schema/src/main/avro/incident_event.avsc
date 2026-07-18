@@ -1,0 +1,20 @@
+{
+  "type": "record",
+  "name": "IncidentEvent",
+  "namespace": "com.traya.schema.avro",
+  "doc": "Incident lifecycle transitions on the incidents topic",
+  "fields": [
+    { "name": "tenant_id", "type": "string" },
+    { "name": "incident_id", "type": "string" },
+    {
+      "name": "kind",
+      "type": {
+        "type": "enum",
+        "name": "IncidentEventKind",
+        "symbols": ["OPENED", "UPDATED", "ANALYZED", "RESOLVED"]
+      }
+    },
+    { "name": "occurred_at_epoch_millis", "type": "long" },
+    { "name": "detail", "type": { "type": "map", "values": "string" }, "default": {} }
+  ]
+}

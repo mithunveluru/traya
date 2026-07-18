@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infrastructure/docker/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 
-.PHONY: up down test build lint hooks seed
+.PHONY: up down test build lint hooks seed register-schemas
 
 up:
 	$(COMPOSE) up -d
@@ -24,3 +24,5 @@ hooks:
 seed:
 	$(COMPOSE) exec -T postgres psql -U traya -d traya -c \
 		"INSERT INTO tenants (id, name) VALUES ('tnt_local', 'local') ON CONFLICT (id) DO NOTHING"
+register-schemas:
+	./gradlew :libs:schema:registerSchemas
