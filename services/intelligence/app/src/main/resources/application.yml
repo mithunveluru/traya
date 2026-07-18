@@ -21,6 +21,10 @@ traya:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
   schema-registry:
     url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  clickhouse:
+    url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/traya}
+    username: ${CLICKHOUSE_USER:traya}
+    password: ${CLICKHOUSE_PASSWORD:traya}
 
 logging:
   structured:

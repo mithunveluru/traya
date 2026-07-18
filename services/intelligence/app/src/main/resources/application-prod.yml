@@ -14,6 +14,10 @@ traya:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
   schema-registry:
     url: ${SCHEMA_REGISTRY_URL}
+  clickhouse:
+    url: ${CLICKHOUSE_URL}
+    username: ${CLICKHOUSE_USER}
+    password: ${CLICKHOUSE_PASSWORD}
 
 management:
   endpoint:

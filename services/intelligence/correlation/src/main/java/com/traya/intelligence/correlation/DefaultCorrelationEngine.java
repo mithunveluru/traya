@@ -1,0 +1,134 @@
+package com.traya.intelligence.correlation;
+
+import com.traya.intelligence.dependency.DependencyGraph;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Gathers candidates from the blast window (changes, metric anomalies, error
+ * spans) over the 2-hop dependency closure, scores them, and collects
+ * negative evidence. Lookback widens adaptively when the window is empty.
+ */
+public final class DefaultCorrelationEngine implements CorrelationEngine {
+
+    static final double ANOMALY_Z_THRESHOLD = 3.0;
+    static final double NORMAL_Z_THRESHOLD = 1.5;
+
+    private final ChangeEventSource changes;
+    private final SeriesStatsSource series;
+    private final ErrorSpanSource errorSpans;
+    private final DependencyGraph graph;
+    private final CandidateScorer scorer;
+    private final long lookbackMillis;
+    private final long extendedLookbackMillis;
+    private final long settleMillis;
+
+    public DefaultCorrelationEngine(
+            ChangeEventSource changes,
+            SeriesStatsSource series,
+            ErrorSpanSource errorSpans,
+            DependencyGraph graph,
+            ScoringWeights weights,
+            long lookbackMillis,
+            long extendedLookbackMillis,
+            long settleMillis) {
+        this.changes = changes;
+        this.series = series;
+        this.errorSpans = errorSpans;
+        this.graph = graph;
+        this.scorer = new CandidateScorer(weights);
+        this.lookbackMillis = lookbackMillis;
+        this.extendedLookbackMillis = extendedLookbackMillis;
+        this.settleMillis = settleMillis;
+    }
+
+    @Override
+    public CorrelationResult correlate(Symptom symptom) {
+        Set<String> closure = closure(symptom);
+        long lookback = lookbackMillis;
+        List<Candidate> candidates = gather(symptom, closure, lookback);
+        if (candidates.isEmpty() && extendedLookbackMillis > lookback) {
+            // adaptive window: a quiet blast radius earns a longer look back
+            lookback = extendedLookbackMillis;
+            candidates = gather(symptom, closure, lookback);
+        }
+        List<ScoredCandidate> scored = scorer.score(symptom, candidates, graph, settleMillis);
+        return new CorrelationResult(symptom, lookback, scored, negativeEvidence(symptom, lookback));
+    }
+
+    private Set<String> closure(Symptom symptom) {
+        Set<String> closure = new HashSet<>();
+        closure.add(symptom.service());
+        closure.addAll(graph.upstream(symptom.tenantId(), symptom.service(), 2));
+        closure.addAll(graph.downstream(symptom.tenantId(), symptom.service(), 2));
+        return closure;
+    }
+
+    private List<Candidate> gather(Symptom symptom, Set<String> closure, long lookback) {
+        long from = symptom.onsetMillis() - lookback;
+        long to = symptom.onsetMillis() + settleMillis;
+        List<Candidate> candidates = new ArrayList<>();
+
+        for (var change : changes.changesBetween(symptom.tenantId(), closure, from, to)) {
+            Candidate.Type type = "infra".equals(change.eventType()) ? Candidate.Type.INFRA : Candidate.Type.CHANGE;
+            String description = change.eventType()
+                    + (change.version() == null ? "" : " " + change.version())
+                    + " on " + change.service();
+            candidates.add(
+                    new Candidate(type, change.service(), description, change.occurredAtMillis(), 0, change.id()));
+        }
+
+        for (var stat : series.seriesStats(symptom.tenantId(), closure, symptom.onsetMillis(), lookback)) {
+            boolean isSymptomItself = stat.service().equals(symptom.service())
+                    && stat.metricName().equals(symptom.signalName());
+            if (Math.abs(stat.z()) >= ANOMALY_Z_THRESHOLD && !isSymptomItself) {
+                candidates.add(new Candidate(
+                        Candidate.Type.METRIC,
+                        stat.service(),
+                        String.format(Locale.ROOT, "%s on %s z=%+.1f", stat.metricName(), stat.service(), stat.z()),
+                        stat.firstAnomalousMillis(),
+                        stat.z(),
+                        stat.service() + ":" + stat.metricName()));
+            }
+        }
+
+        for (var group : errorSpans.errorSpans(symptom.tenantId(), closure, from, to)) {
+            candidates.add(new Candidate(
+                    Candidate.Type.TRACE,
+                    group.service(),
+                    group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'",
+                    group.firstSeenMillis(),
+                    // error volume as a mild strength proxy, saturating like z
+                    Math.min(group.errorCount(), 8),
+                    group.service() + ":" + group.spanName()));
+        }
+        return candidates;
+    }
+
+    /** Saturation metrics that stayed normal on the symptom service rule out resource exhaustion. */
+    private List<Evidence> negativeEvidence(Symptom symptom, long lookback) {
+        List<Evidence> negatives = new ArrayList<>();
+        for (var stat :
+                series.seriesStats(symptom.tenantId(), Set.of(symptom.service()), symptom.onsetMillis(), lookback)) {
+            String name = stat.metricName().toLowerCase(Locale.ROOT);
+            // ponytail: name-substring heuristic for saturation metrics, replace with metric metadata later
+            boolean saturation = name.contains("cpu") || name.contains("memory") || name.contains("mem.");
+            if (saturation && Math.abs(stat.z()) < NORMAL_Z_THRESHOLD) {
+                negatives.add(new Evidence(
+                        Evidence.Type.NEGATIVE,
+                        String.format(
+                                Locale.ROOT,
+                                "%s normal (z=%+.1f) on %s — not resource-bound",
+                                stat.metricName(),
+                                stat.z(),
+                                symptom.service()),
+                        0,
+                        symptom.service() + ":" + stat.metricName()));
+            }
+        }
+        return negatives;
+    }
+}
