@@ -32,7 +32,8 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
         args[i++] = fromMillis;
         args[i] = toMillis;
         return clickhouse.query(
-                "SELECT service_name, name, count() AS errors, min(ts) AS first_seen"
+                // epoch millis both ways: getTimestamp() re-interprets UTC wall time in the jvm zone
+                "SELECT service_name, name, count() AS errors, toUnixTimestamp64Milli(min(ts)) AS first_seen"
                         + " FROM spans FINAL"
                         + " WHERE tenant_id = ? AND status_code = 'ERROR'"
                         + " AND service_name IN (" + placeholders + ")"
@@ -42,7 +43,7 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                         rs.getString("service_name"),
                         rs.getString("name"),
                         rs.getLong("errors"),
-                        rs.getTimestamp("first_seen").getTime()),
+                        rs.getLong("first_seen")),
                 args);
     }
 }
