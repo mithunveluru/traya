@@ -12,6 +12,8 @@ spring:
 traya:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL}
 
 management:
   endpoint:

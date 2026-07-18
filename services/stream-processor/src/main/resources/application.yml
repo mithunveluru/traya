@@ -20,6 +20,8 @@ server:
 traya:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
 
 logging:
   structured:
