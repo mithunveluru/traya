@@ -3,7 +3,14 @@ plugins {
     id("io.spring.dependency-management")
 }
 
+repositories {
+    maven("https://packages.confluent.io/maven/")
+}
+
 dependencies {
+    implementation(project(":libs:schema"))
+    implementation("org.apache.kafka:kafka-clients")
+    implementation("io.confluent:kafka-avro-serializer:7.8.0")
     implementation(project(":services:intelligence:detection"))
     implementation(project(":services:intelligence:dependency"))
     implementation(project(":services:intelligence:correlation"))
@@ -16,6 +23,9 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.testcontainers:kafka:1.20.4")
+    testImplementation("org.testcontainers:postgresql:1.20.4")
+    testImplementation("org.testcontainers:junit-jupiter:1.20.4")
 }
 
 tasks.jar {
