@@ -9,6 +9,13 @@ server:
 traya:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  gateway:
+    grpc-port: ${OTLP_GRPC_PORT:4317}
+    max-in-flight: ${GATEWAY_MAX_IN_FLIGHT:10000}
+    # local dev token for the seeded tenant, prod tokens come from secrets
+    auth-tokens: ${TRAYA_INGEST_TOKENS:local-dev-token=tnt_local}
 
 logging:
   structured:
