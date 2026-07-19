@@ -181,6 +181,37 @@ class GatewayKafkaIntegrationTest {
     }
 
     @Test
+    void changeEventLandsOnChangesTopicWithDerivedId() {
+        var response = org.springframework.web.reactive.function.client.WebClient.create()
+                .post()
+                .uri("http://localhost:" + httpPort + "/api/v1/events")
+                .header("Authorization", "Bearer local-dev-token")
+                .header("Content-Type", "application/json")
+                .bodyValue(
+                        """
+                        {"service":"payment","event_type":"deploy","version":"2.3.1",
+                         "occurred_at":"2026-01-16T10:00:00Z","idempotency_key":"deploy:payment:2.3.1"}
+                        """)
+                .retrieve()
+                .toEntity(java.util.Map.class)
+                .block();
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody().get("status")).isEqualTo("accepted");
+        assertThat(response.getBody().get("id").toString()).startsWith("evt_");
+
+        var records = pollAtLeast(com.traya.schema.Topics.CHANGES, 1).stream()
+                .filter(r -> r.key().equals("tnt_local:payment"))
+                .toList();
+        assertThat(records).isNotEmpty();
+        var event = (com.traya.schema.avro.ChangeEvent) records.get(0).value();
+        assertThat(event.getEventType().name()).isEqualTo("DEPLOY");
+        assertThat(event.getVersion().toString()).isEqualTo("2.3.1");
+        assertThat(event.getIdempotencyKey().toString()).isEqualTo("deploy:payment:2.3.1");
+        assertThat(event.getOccurredAtEpochMillis())
+                .isEqualTo(java.time.Instant.parse("2026-01-16T10:00:00Z").toEpochMilli());
+    }
+
+    @Test
     void remoteWriteAdapterAcceptsSnappyProtobuf() throws Exception {
         var request = com.traya.gateway.promrw.proto.RemoteWriteProto.WriteRequest.newBuilder()
                 .addTimeseries(com.traya.gateway.promrw.proto.RemoteWriteProto.TimeSeries.newBuilder()

@@ -37,6 +37,7 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable {
     private final KafkaAvroDeserializer deserializer;
     private final TraceEdgeExtractor extractor;
     private final DependencyGraph graph;
+    private final com.traya.intelligence.registry.ServiceRegistry registry;
     private final Counter observed;
     private final Counter skipped;
     private final Thread thread = new Thread(this, "dependency-traces");
@@ -48,9 +49,11 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable {
             @Value("${traya.schema-registry.url}") String schemaRegistryUrl,
             TraceEdgeExtractor extractor,
             DependencyGraph graph,
+            com.traya.intelligence.registry.ServiceRegistry registry,
             MeterRegistry meterRegistry) {
         this.extractor = extractor;
         this.graph = graph;
+        this.registry = registry;
         this.deserializer = new KafkaAvroDeserializer();
         this.deserializer.configure(
                 Map.of(
@@ -89,6 +92,7 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable {
                     try {
                         var signal = SignalAvroMapper.fromAvro((com.traya.schema.avro.Signal)
                                 deserializer.deserialize(record.topic(), record.value()));
+                        register(signal);
                         extractor.observe(signal).forEach(graph::observe);
                         observed.increment();
                     } catch (Exception e) {
@@ -104,6 +108,15 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable {
             }
         } finally {
             consumer.close();
+        }
+    }
+
+    // best-effort: service discovery must never block graph building
+    private void register(com.traya.telemetry.Signal signal) {
+        try {
+            registry.ensureService(signal.tenantId(), signal.serviceName());
+        } catch (RuntimeException e) {
+            log.debug("service registration deferred for {}: {}", signal.serviceName(), e.toString());
         }
     }
 

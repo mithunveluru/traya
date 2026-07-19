@@ -63,6 +63,48 @@ class IngestGuardrailsTest {
                 .isBadRequest();
     }
 
+    @Test
+    void changeEventRequiresAuth() {
+        client.post()
+                .uri("/api/v1/events")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(
+                        "{\"service\":\"payment\",\"event_type\":\"deploy\",\"occurred_at\":\"2026-01-16T10:00:00Z\"}")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized();
+    }
+
+    @Test
+    void changeEventRejectsUnknownTypeWithEnvelope() {
+        client.post()
+                .uri("/api/v1/events")
+                .header("Authorization", "Bearer local-dev-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(
+                        "{\"service\":\"payment\",\"event_type\":\"reboot\",\"occurred_at\":\"2026-01-16T10:00:00Z\"}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.error.code")
+                .isEqualTo("INVALID_PAYLOAD")
+                .jsonPath("$.error.message")
+                .isEqualTo("event_type must be one of deploy|config|infra|flag|app");
+    }
+
+    @Test
+    void changeEventRejectsBadTimestamp() {
+        client.post()
+                .uri("/api/v1/events")
+                .header("Authorization", "Bearer local-dev-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"service\":\"payment\",\"event_type\":\"deploy\",\"occurred_at\":\"yesterday\"}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest();
+    }
+
     // max-in-flight=0: every signal sheds, the gateway answers 429 instead of buffering
     @Test
     void overloadShedsWithTooManyRequests() {

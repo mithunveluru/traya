@@ -42,20 +42,23 @@ class SignalKafkaPublisher implements DisposableBean {
         this.producer = new KafkaProducer<>(config);
     }
 
+    Mono<Void> publishChange(String tenantId, String serviceName, com.traya.schema.avro.ChangeEvent event) {
+        return send(new ProducerRecord<>(Topics.CHANGES, PartitionKeys.forChangeEvent(tenantId, serviceName), event));
+    }
+
     Mono<Void> publish(Signal signal) {
-        return Mono.<Void>create(sink -> {
-                    ProducerRecord<String, Object> record = new ProducerRecord<>(
-                            Topics.forSignal(signal.type()),
-                            PartitionKeys.forSignal(signal),
-                            SignalAvroMapper.toAvro(signal));
-                    producer.send(record, (metadata, error) -> {
-                        if (error != null) {
-                            sink.error(error);
-                        } else {
-                            sink.success();
-                        }
-                    });
-                })
+        return send(new ProducerRecord<>(
+                Topics.forSignal(signal.type()), PartitionKeys.forSignal(signal), SignalAvroMapper.toAvro(signal)));
+    }
+
+    private Mono<Void> send(ProducerRecord<String, Object> record) {
+        return Mono.<Void>create(sink -> producer.send(record, (metadata, error) -> {
+                    if (error != null) {
+                        sink.error(error);
+                    } else {
+                        sink.success();
+                    }
+                }))
                 // send() can block on metadata or a full buffer, keep it off event-loop threads
                 .subscribeOn(Schedulers.boundedElastic());
     }

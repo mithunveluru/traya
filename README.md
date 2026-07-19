@@ -23,4 +23,13 @@ OTLP/HTTP + JSON test endpoints + Prometheus remote-write on `:8085`
 Ingest auth: `Authorization: Bearer local-dev-token` locally (`TRAYA_INGEST_TOKENS`
 takes `token=tenant,...`).
 
+Deploy webhook (call from CI after every deploy — "what changed" is the #1 correlation input):
+
+```sh
+curl -X POST http://localhost:8085/api/v1/events \
+  -H 'Authorization: Bearer local-dev-token' -H 'Content-Type: application/json' \
+  -d '{"service":"payment","event_type":"deploy","version":"2.3.1",
+       "occurred_at":"2026-01-16T10:00:00Z","idempotency_key":"deploy:payment:2.3.1"}'
+```
+
 Requires: Java 21, Docker + Compose, Node 22 + pnpm.

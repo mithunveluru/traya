@@ -38,7 +38,10 @@ class TenantAuthWebFilter implements WebFilter {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
-        boolean ingestPath = path.startsWith("/v1/") || path.startsWith("/telemetry/") || path.equals("/api/v1/write");
+        boolean ingestPath = path.startsWith("/v1/")
+                || path.startsWith("/telemetry/")
+                || path.equals("/api/v1/write")
+                || path.equals("/api/v1/events");
         if (!ingestPath) {
             return chain.filter(exchange);
         }
