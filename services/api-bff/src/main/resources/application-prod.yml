@@ -9,3 +9,17 @@ management:
   endpoint:
     health:
       show-details: never
+
+traya:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL}
+  clickhouse:
+    url: ${CLICKHOUSE_URL}
+    username: ${CLICKHOUSE_USER}
+    password: ${CLICKHOUSE_PASSWORD}
+  intelligence:
+    url: ${INTELLIGENCE_URL}
+  auth:
+    secret: ${TRAYA_AUTH_SECRET}

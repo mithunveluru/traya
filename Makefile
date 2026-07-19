@@ -21,6 +21,9 @@ lint:
 hooks:
 	git config core.hooksPath .githooks
 
+token:
+	@./gradlew -q :services:api-bff:mintToken
+
 seed:
 	$(COMPOSE) exec -T postgres psql -U traya -d traya -c \
 		"INSERT INTO tenants (id, name) VALUES ('tnt_local', 'local') ON CONFLICT (id) DO NOTHING"

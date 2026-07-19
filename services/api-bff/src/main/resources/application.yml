@@ -12,6 +12,21 @@ spring:
 server:
   port: 8084
 
+traya:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  schema-registry:
+    url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+  clickhouse:
+    url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/traya}
+    username: ${CLICKHOUSE_USER:traya}
+    password: ${CLICKHOUSE_PASSWORD:traya}
+  intelligence:
+    url: ${INTELLIGENCE_URL:http://localhost:8083}
+  auth:
+    # hs256 dev secret, prod must provide its own (>= 32 bytes)
+    secret: ${TRAYA_AUTH_SECRET:traya-local-dev-secret-0123456789abcdef}
+
 logging:
   structured:
     format:
