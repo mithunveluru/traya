@@ -21,6 +21,7 @@ dependencies {
     runtimeOnly("com.clickhouse:clickhouse-jdbc:0.7.1:all")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("au.com.dius.pact.provider:junit5:4.6.17")
     testImplementation("org.testcontainers:kafka:1.20.4")
     testImplementation("org.testcontainers:postgresql:1.20.4")
     testImplementation("org.testcontainers:junit-jupiter:1.20.4")

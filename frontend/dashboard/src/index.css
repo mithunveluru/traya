@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+/* dark-mode default: the on-call screen at 3am */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-neutral-950 text-neutral-200 antialiased;
+}

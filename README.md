@@ -32,4 +32,8 @@ curl -X POST http://localhost:8085/api/v1/events \
        "occurred_at":"2026-01-16T10:00:00Z","idempotency_key":"deploy:payment:2.3.1"}'
 ```
 
+Dashboard (`pnpm --filter @traya/dashboard dev` → http://localhost:5173): sign in by
+pasting the output of `make token`. Pages: Overview, Dependencies, and per-incident
+Details / RCA / Replay — all deep-linkable. Requires api-bff (:8084) running.
+
 Requires: Java 21, Docker + Compose, Node 22 + pnpm.
