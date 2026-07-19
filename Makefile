@@ -1,6 +1,6 @@
 COMPOSE = docker compose -f infrastructure/docker/docker-compose.yml $(if $(wildcard .env),--env-file .env)
 
-.PHONY: up down test build lint hooks seed register-schemas
+.PHONY: up down test build lint hooks seed register-schemas token chaos
 
 up:
 	$(COMPOSE) up -d
@@ -23,6 +23,9 @@ hooks:
 
 token:
 	@./gradlew -q :services:api-bff:mintToken
+
+chaos:
+	bash scripts/chaos/run-all.sh
 
 seed:
 	$(COMPOSE) exec -T postgres psql -U traya -d traya -c \
