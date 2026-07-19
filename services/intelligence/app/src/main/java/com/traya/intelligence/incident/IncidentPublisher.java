@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
  * source of truth; a lost notification delays analysis, never loses data.
  */
 @Component
-class IncidentPublisher implements DisposableBean {
+public class IncidentPublisher implements DisposableBean {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentPublisher.class);
 
@@ -54,7 +54,7 @@ class IncidentPublisher implements DisposableBean {
                 Counter.builder("traya_incident_events_published_total").register(meterRegistry);
     }
 
-    void publish(String tenantId, String incidentId, IncidentEventKind kind, Map<String, String> detail) {
+    public void publish(String tenantId, String incidentId, IncidentEventKind kind, Map<String, String> detail) {
         IncidentEvent event = IncidentEvent.newBuilder()
                 .setTenantId(tenantId)
                 .setIncidentId(incidentId)

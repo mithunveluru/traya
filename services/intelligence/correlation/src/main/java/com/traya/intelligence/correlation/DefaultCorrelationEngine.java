@@ -17,6 +17,10 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     static final double ANOMALY_Z_THRESHOLD = 3.0;
     static final double NORMAL_Z_THRESHOLD = 1.5;
 
+    // detected onset lags true data onset (detection ticks + sustain windows);
+    // causes spike just BEFORE onset, so the anomaly window starts this much earlier
+    static final long PRE_ONSET_SLACK_MILLIS = 90_000;
+
     private final ChangeEventSource changes;
     private final SeriesStatsSource series;
     private final ErrorSpanSource errorSpans;
@@ -67,12 +71,25 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
         return closure;
     }
 
+    private static final System.Logger LOG = System.getLogger(DefaultCorrelationEngine.class.getName());
+
+    /** §8: a store outage degrades analysis to "score on present evidence", it never fails it. */
+    private static <T> List<T> presentEvidence(String source, java.util.function.Supplier<List<T>> read) {
+        try {
+            return read.get();
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "{0} unavailable, correlating without it: {1}", source, e.toString());
+            return List.of();
+        }
+    }
+
     private List<Candidate> gather(Symptom symptom, Set<String> closure, long lookback) {
         long from = symptom.onsetMillis() - lookback;
         long to = symptom.onsetMillis() + settleMillis;
         List<Candidate> candidates = new ArrayList<>();
 
-        for (var change : changes.changesBetween(symptom.tenantId(), closure, from, to)) {
+        for (var change :
+                presentEvidence("change log", () -> changes.changesBetween(symptom.tenantId(), closure, from, to))) {
             Candidate.Type type = "infra".equals(change.eventType()) ? Candidate.Type.INFRA : Candidate.Type.CHANGE;
             String description = change.eventType()
                     + (change.version() == null ? "" : " " + change.version())
@@ -81,7 +98,10 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
                     new Candidate(type, change.service(), description, change.occurredAtMillis(), 0, change.id()));
         }
 
-        for (var stat : series.seriesStats(symptom.tenantId(), closure, symptom.onsetMillis(), lookback)) {
+        for (var stat : presentEvidence(
+                "metric windows",
+                () -> series.seriesStats(
+                        symptom.tenantId(), closure, symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS, lookback))) {
             boolean isSymptomItself = stat.service().equals(symptom.service())
                     && stat.metricName().equals(symptom.signalName());
             if (Math.abs(stat.z()) >= ANOMALY_Z_THRESHOLD && !isSymptomItself) {
@@ -95,14 +115,16 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
             }
         }
 
-        for (var group : errorSpans.errorSpans(symptom.tenantId(), closure, from, to)) {
+        for (var group :
+                presentEvidence("trace store", () -> errorSpans.errorSpans(symptom.tenantId(), closure, from, to))) {
             candidates.add(new Candidate(
                     Candidate.Type.TRACE,
                     group.service(),
                     group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'",
                     group.firstSeenMillis(),
-                    // error volume as a mild strength proxy, saturating like z
-                    Math.min(group.errorCount(), 8),
+                    // error volume as a damped strength proxy: localization evidence
+                    // corroborates, it must not outweigh strong statistical signals
+                    Math.min(group.errorCount() * 0.4, 8),
                     group.service() + ":" + group.spanName()));
         }
         return candidates;
@@ -111,8 +133,13 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     /** Saturation metrics that stayed normal on the symptom service rule out resource exhaustion. */
     private List<Evidence> negativeEvidence(Symptom symptom, long lookback) {
         List<Evidence> negatives = new ArrayList<>();
-        for (var stat :
-                series.seriesStats(symptom.tenantId(), Set.of(symptom.service()), symptom.onsetMillis(), lookback)) {
+        for (var stat : presentEvidence(
+                "metric windows",
+                () -> series.seriesStats(
+                        symptom.tenantId(),
+                        Set.of(symptom.service()),
+                        symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS,
+                        lookback))) {
             String name = stat.metricName().toLowerCase(Locale.ROOT);
             // ponytail: name-substring heuristic for saturation metrics, replace with metric metadata later
             boolean saturation = name.contains("cpu") || name.contains("memory") || name.contains("mem.");

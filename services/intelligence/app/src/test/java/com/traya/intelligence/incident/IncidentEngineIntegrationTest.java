@@ -124,9 +124,10 @@ class IncidentEngineIntegrationTest {
         await().atMost(Duration.ofSeconds(45)).untilAsserted(() -> {
             List<Map<String, Object>> incidents =
                     jdbc.queryForList("SELECT id, status, severity FROM incidents WHERE tenant_id = 'tnt_iit'");
-            // grouping: exactly one incident despite two anomalous services
+            // grouping: exactly one incident despite two anomalous services;
+            // status may already have advanced through the #11 analyzer
             assertThat(incidents).hasSize(1);
-            assertThat(incidents.get(0).get("status")).isEqualTo("open");
+            assertThat(incidents.get(0).get("status")).isIn("open", "correlating", "analyzed");
 
             String incidentId = (String) incidents.get(0).get("id");
             List<Map<String, Object>> roles = jdbc.queryForList(

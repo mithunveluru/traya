@@ -1,0 +1,53 @@
+package com.traya.intelligence.rca;
+
+import java.util.List;
+import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Engineer feedback on RCA verdicts — the calibration corpus that later
+ * turns heuristic confidence into a learned one (ADR-6). Internal surface;
+ * api-bff fronts it for humans with auth (#12).
+ */
+@RestController
+class RcaFeedbackController {
+
+    private static final Set<String> VERDICTS = Set.of("correct", "partially_correct", "incorrect");
+
+    record FeedbackRequest(String verdict, String comment, String createdBy) {}
+
+    private final JdbcTemplate jdbc;
+
+    RcaFeedbackController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @PostMapping("/api/v1/incidents/{id}/feedback")
+    ResponseEntity<Void> feedback(@PathVariable String id, @RequestBody FeedbackRequest request) {
+        if (request.verdict() == null || !VERDICTS.contains(request.verdict())) {
+            throw new IllegalArgumentException("verdict must be one of " + VERDICTS);
+        }
+        List<String> analyses = jdbc.queryForList(
+                "SELECT id FROM analysis_results WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
+                String.class,
+                id);
+        if (analyses.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        jdbc.update(
+                "INSERT INTO rca_feedback (incident_id, analysis_id, verdict, comment, created_by)"
+                        + " VALUES (?, ?, ?, ?, ?)",
+                id,
+                analyses.get(0),
+                request.verdict(),
+                request.comment(),
+                request.createdBy() == null ? "anonymous" : request.createdBy());
+        return ResponseEntity.status(HttpStatus.CREATED).build();
+    }
+}
