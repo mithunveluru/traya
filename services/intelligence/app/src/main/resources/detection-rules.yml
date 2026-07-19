@@ -13,6 +13,11 @@ rules:
     metric: "*pool*"
     z: 5
     for: 60s
+  # rate-limit / overload: a 429 storm is a high-precision user-facing symptom
+  - name: overload
+    metric: "*rate_limited*"
+    z: 4
+    for: 60s
   # statistical catch-all: anything else needs a stronger, longer deviation
   - name: statistical-default
     metric: "*"
