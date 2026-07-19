@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.KafkaContainer;
@@ -27,6 +28,8 @@ import org.testcontainers.utility.DockerImageName;
 
 /** change.events → registry + events table, deduped, visible to correlation's reader. */
 @Testcontainers
+// close the context (and its background loops) with the containers it points at
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "traya.schema-registry.url=mock://cit")
@@ -115,9 +118,9 @@ class ChangeEventFlowIntegrationTest {
             producer.flush();
         }
 
-        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(jdbc.queryForObject(
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> assertThat(jdbc.queryForList(
                         "SELECT service_id FROM events WHERE idempotency_key = 'config:legacy:1'", String.class))
-                .isEqualTo("svc_manual"));
+                .containsExactly("svc_manual"));
     }
 
     @Test

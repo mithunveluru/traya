@@ -1,0 +1,194 @@
+package com.traya.intelligence.incident;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.traya.intelligence.dependency.DependencyGraph;
+import com.traya.intelligence.dependency.EdgeObservation;
+import com.traya.schema.Topics;
+import io.confluent.kafka.serializers.KafkaAvroDeserializer;
+import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.KafkaContainer;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
+
+/**
+ * The full §3.4 slice: sustained anomalies on two related services become ONE
+ * open incident with source/victim roles and blast-scaled severity; a single
+ * spike stays silent.
+ */
+@Testcontainers
+// close the context (and its background loops) with the containers it points at
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = {
+            "traya.schema-registry.url=mock://iit",
+            "traya.detection.interval-ms=500",
+            "traya.detection.rules=classpath:detection-rules-test.yml"
+        })
+class IncidentEngineIntegrationTest {
+
+    @Container
+    static final KafkaContainer KAFKA = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.8.0"));
+
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(DockerImageName.parse("postgres:16"));
+
+    @Container
+    static final GenericContainer<?> REDIS =
+            new GenericContainer<>(DockerImageName.parse("redis:7")).withExposedPorts(6379);
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) throws Exception {
+        applyMigration();
+        registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.data.redis.host", REDIS::getHost);
+        registry.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
+    }
+
+    static void applyMigration() throws Exception {
+        String sql = java.nio.file.Files.readString(
+                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
+        try (var connection = java.sql.DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                var statement = connection.createStatement()) {
+            statement.execute(sql);
+        }
+    }
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    StringRedisTemplate redis;
+
+    @Autowired
+    DependencyGraph graph;
+
+    /** Baseline plus, optionally, an ongoing spike in the last 90 seconds. */
+    private void seedWindow(String service, String metric, double baseline, Double spikeValue) {
+        long now = System.currentTimeMillis();
+        String key = "win:tnt_iit:" + service + ":" + metric;
+        for (int i = 0; i < 40; i++) {
+            long tsNanos = (now - 14 * 60_000 + i * 20_000) * 1_000_000L;
+            redis.opsForList().leftPush(key, tsNanos + ":" + (baseline + (i % 3) * 0.01));
+        }
+        for (int i = 0; i < 12; i++) {
+            long tsNanos = (now - 80_000 + i * 7_000) * 1_000_000L;
+            double value = spikeValue == null ? baseline : spikeValue;
+            redis.opsForList().leftPush(key, tsNanos + ":" + value);
+        }
+    }
+
+    @Test
+    void sustainedCrossServiceAnomaliesCollapseIntoOneCriticalIncident() {
+        // topology: checkout calls payment (payment = provider = plausible source)
+        graph.observe(new EdgeObservation("tnt_iit", "checkout", "payment", System.currentTimeMillis(), 5, false));
+
+        // one old spike on an unrelated service: must never fire (FOR clause)
+        String quietKey = "win:tnt_iit:web:process.cpu.utilization";
+        long now = System.currentTimeMillis();
+        redis.opsForList().leftPush(quietKey, (now - 5 * 60_000) * 1_000_000L + ":9.0");
+        for (int i = 0; i < 40; i++) {
+            redis.opsForList().leftPush(quietKey, (now - 14 * 60_000 + i * 20_000) * 1_000_000L + ":0.3");
+        }
+        for (int i = 0; i < 10; i++) {
+            redis.opsForList().leftPush(quietKey, (now - 60_000 + i * 6_000) * 1_000_000L + ":0.3");
+        }
+
+        // the incident: both services anomalous, sustained
+        seedWindow("payment", "db.pool.pending", 2.0, 40.0);
+        seedWindow("checkout", "http.server.duration.p99", 200.0, 2800.0);
+
+        await().atMost(Duration.ofSeconds(45)).untilAsserted(() -> {
+            List<Map<String, Object>> incidents =
+                    jdbc.queryForList("SELECT id, status, severity FROM incidents WHERE tenant_id = 'tnt_iit'");
+            // grouping: exactly one incident despite two anomalous services
+            assertThat(incidents).hasSize(1);
+            assertThat(incidents.get(0).get("status")).isEqualTo("open");
+
+            String incidentId = (String) incidents.get(0).get("id");
+            List<Map<String, Object>> roles = jdbc.queryForList(
+                    "SELECT s.name, isv.role FROM incident_services isv"
+                            + " JOIN services s ON s.id = isv.service_id WHERE isv.incident_id = ?",
+                    incidentId);
+            assertThat(roles).hasSize(2);
+            assertThat(roles)
+                    .anyMatch(r ->
+                            r.get("name").equals("payment") && r.get("role").equals("source"));
+            assertThat(roles)
+                    .anyMatch(r ->
+                            r.get("name").equals("checkout") && r.get("role").equals("victim"));
+
+            // severity reflects blast radius: huge z + two services = critical
+            assertThat(incidents.get(0).get("severity")).isEqualTo("critical");
+        });
+
+        // stays one incident over further ticks (attach, don't spawn)
+        try {
+            Thread.sleep(2_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM incidents WHERE tenant_id = 'tnt_iit'", Long.class))
+                .isEqualTo(1);
+        // the single old spike never became an incident
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM incident_events WHERE service_name = 'web'", Long.class))
+                .isZero();
+
+        // timeline recorded onset before detect, and the opened event went out on kafka
+        String incidentId = jdbc.queryForObject("SELECT id FROM incidents WHERE tenant_id = 'tnt_iit'", String.class);
+        List<String> types = jdbc.queryForList(
+                "SELECT event_type FROM incident_events WHERE incident_id = ? ORDER BY seq", String.class, incidentId);
+        assertThat(types.get(0)).isEqualTo("onset");
+        assertThat(types).contains("detect", "attach");
+
+        try (var consumer = new KafkaConsumer<String, Object>(Map.of(
+                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                KAFKA.getBootstrapServers(),
+                ConsumerConfig.GROUP_ID_CONFIG,
+                "iit-" + System.nanoTime(),
+                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG,
+                "earliest",
+                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG,
+                StringDeserializer.class,
+                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
+                KafkaAvroDeserializer.class,
+                KafkaAvroDeserializerConfig.SCHEMA_REGISTRY_URL_CONFIG,
+                "mock://iit",
+                KafkaAvroDeserializerConfig.SPECIFIC_AVRO_READER_CONFIG,
+                true))) {
+            consumer.subscribe(List.of(Topics.INCIDENTS));
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+                var records = consumer.poll(Duration.ofMillis(500));
+                assertThat(records.count()).isGreaterThan(0);
+                var event = (com.traya.schema.avro.IncidentEvent)
+                        records.iterator().next().value();
+                assertThat(event.getKind().name()).isEqualTo("OPENED");
+                assertThat(event.getIncidentId().toString()).isEqualTo(incidentId);
+                assertThat(event.getDetail().toString()).contains("onset_millis");
+            });
+        }
+    }
+}

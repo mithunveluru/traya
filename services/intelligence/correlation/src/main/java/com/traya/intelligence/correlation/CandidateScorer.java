@@ -28,14 +28,15 @@ public final class CandidateScorer {
 
     public List<ScoredCandidate> score(
             Symptom symptom, List<Candidate> candidates, DependencyGraph graph, long settleMillis) {
-        Set<String> upstream = graph.upstream(symptom.tenantId(), symptom.service(), 2);
-        Set<String> downstream = graph.downstream(symptom.tenantId(), symptom.service(), 2);
+        // providers = what the symptom service (transitively) calls; failures flow provider → consumer
+        Set<String> providers = graph.downstream(symptom.tenantId(), symptom.service(), 2);
+        Set<String> consumers = graph.upstream(symptom.tenantId(), symptom.service(), 2);
         List<ScoredCandidate> scored = new ArrayList<>();
         for (Candidate candidate : candidates) {
             double temporal = temporal(symptom.onsetMillis(), candidate.timestampMillis(), settleMillis);
-            double topological = topological(symptom, candidate, upstream, downstream);
+            double topological = topological(symptom, candidate, providers, consumers);
             double strength = strength(candidate);
-            double directionality = directionality(symptom, candidate, upstream, downstream);
+            double directionality = directionality(symptom, candidate, providers, consumers);
             double score = weights.temporal() * temporal
                     + weights.topological() * topological
                     + weights.strength() * strength
@@ -58,8 +59,8 @@ public final class CandidateScorer {
         return -before <= settleMillis ? AFTER_ONSET_SCORE : 0.0;
     }
 
-    double topological(Symptom symptom, Candidate candidate, Set<String> upstream, Set<String> downstream) {
-        return 1.0 / (1 + hops(symptom, candidate, upstream, downstream));
+    double topological(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
+        return 1.0 / (1 + hops(symptom, candidate, providers, consumers));
     }
 
     double strength(Candidate candidate) {
@@ -70,26 +71,30 @@ public final class CandidateScorer {
         return Math.min(Math.abs(candidate.strengthZ()) / STRENGTH_SATURATION_Z, 1.0);
     }
 
-    /** Upstream = plausible source; downstream = likely victim (ARCHITECTURE §3.3). */
-    double directionality(Symptom symptom, Candidate candidate, Set<String> upstream, Set<String> downstream) {
+    /**
+     * A failing provider is a plausible source of its consumer's symptom
+     * (ARCHITECTURE §1.3: payment breaks, checkout suffers); a consumer's
+     * anomaly is almost always a co-victim, not a cause.
+     */
+    double directionality(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
         if (candidate.service().equals(symptom.service())) {
             return 0.8;
         }
-        if (upstream.contains(candidate.service())) {
+        if (providers.contains(candidate.service())) {
             return 1.0;
         }
-        if (downstream.contains(candidate.service())) {
+        if (consumers.contains(candidate.service())) {
             return 0.2;
         }
         return 0.4;
     }
 
-    private int hops(Symptom symptom, Candidate candidate, Set<String> upstream, Set<String> downstream) {
+    private int hops(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
         if (candidate.service().equals(symptom.service())) {
             return 0;
         }
         // 2-hop closure: known neighbors count as one topological step, strangers as three
-        return upstream.contains(candidate.service()) || downstream.contains(candidate.service()) ? 1 : 3;
+        return providers.contains(candidate.service()) || consumers.contains(candidate.service()) ? 1 : 3;
     }
 
     private List<Evidence> evidence(Candidate candidate, Symptom symptom, double temporal) {

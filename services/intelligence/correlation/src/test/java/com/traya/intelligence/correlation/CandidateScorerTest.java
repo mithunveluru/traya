@@ -48,20 +48,21 @@ class CandidateScorerTest {
                 .isEqualTo(0.5);
     }
 
-    // the acceptance-criteria case: same anomaly, upstream service must outrank downstream victim
+    // the acceptance-criteria case: the failing provider (plausible source) must
+    // outrank the consumer (co-victim) — ARCHITECTURE §1.3: payment breaks, checkout suffers
     @Test
-    void upstreamCandidateOutranksDownstreamVictim() {
+    void providerCandidateOutranksConsumerVictim() {
         Symptom paymentSymptom = new Symptom("t1", "payment", "latency.p99", ONSET);
         List<ScoredCandidate> ranked = new CandidateScorer(ScoringWeights.DEFAULT)
                 .score(
                         paymentSymptom,
                         List.of(
-                                metric("checkout", ONSET - 60_000, 5), // upstream caller of payment
-                                metric("db:postgres", ONSET - 60_000, 5)), // downstream dependency
+                                metric("checkout", ONSET - 60_000, 5), // consumer calling payment
+                                metric("db:postgres", ONSET - 60_000, 5)), // provider payment depends on
                         graph(),
                         SETTLE);
-        // both identical except direction: caller (upstream) wins over dependency (downstream)
-        assertThat(ranked.get(0).candidate().service()).isEqualTo("checkout");
+        // identical except direction: the dependency wins over the caller
+        assertThat(ranked.get(0).candidate().service()).isEqualTo("db:postgres");
         assertThat(ranked.get(0).score()).isGreaterThan(ranked.get(1).score());
     }
 

@@ -9,7 +9,7 @@ import java.util.Set;
  */
 public interface SeriesStatsSource {
 
-    record SeriesZ(String service, String metricName, double z, long firstAnomalousMillis) {}
+    record SeriesZ(String service, String metricName, double z, long firstAnomalousMillis, double recentMedian) {}
 
     List<SeriesZ> seriesStats(String tenantId, Set<String> services, long onsetMillis, long lookbackMillis);
 }

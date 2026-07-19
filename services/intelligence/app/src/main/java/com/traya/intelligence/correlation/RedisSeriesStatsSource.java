@@ -81,6 +81,6 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
         double windowMedian = RobustStats.median(
                 window.stream().mapToDouble(Double::doubleValue).toArray());
         double z = RobustStats.robustZ(windowMedian, baselineArray);
-        return new SeriesZ(service, metricName, z, firstAnomalousMillis);
+        return new SeriesZ(service, metricName, z, firstAnomalousMillis, windowMedian);
     }
 }

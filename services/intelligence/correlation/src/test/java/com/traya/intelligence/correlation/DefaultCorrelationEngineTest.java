@@ -32,9 +32,9 @@ class DefaultCorrelationEngineTest {
     };
 
     private static final SeriesStatsSource SERIES = (tenant, services, onset, lookback) -> List.of(
-            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, ONSET - 60_000),
-            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, ONSET - 60_000),
-            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, ONSET));
+            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, ONSET - 60_000, 40),
+            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, ONSET - 60_000, 0.3),
+            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, ONSET, 2800));
 
     private static final ErrorSpanSource SPANS = (tenant, services, from, to) ->
             List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "db.query", 12, ONSET - 30_000));

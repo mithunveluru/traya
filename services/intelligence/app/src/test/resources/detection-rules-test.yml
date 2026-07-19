@@ -1,0 +1,14 @@
+# test rules: same shape as production, FOR shortened so tests run in seconds
+rules:
+  - name: latency-spike
+    metric: "*duration*"
+    z: 4
+    for: 2s
+  - name: saturation
+    metric: "*pool*"
+    z: 5
+    for: 2s
+  - name: statistical-default
+    metric: "*"
+    z: 6
+    for: 3s

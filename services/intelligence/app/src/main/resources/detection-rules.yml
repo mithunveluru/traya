@@ -1,0 +1,20 @@
+# Starter detection rules (ARCHITECTURE §3.4). Order matters: first match wins.
+# z is a robust z-score against the sliding median+MAD baseline.
+rules:
+  - name: latency-spike
+    metric: "*duration*"
+    z: 4
+    for: 60s
+  - name: error-rate-spike
+    metric: "*error*"
+    z: 4
+    for: 60s
+  - name: saturation
+    metric: "*pool*"
+    z: 5
+    for: 60s
+  # statistical catch-all: anything else needs a stronger, longer deviation
+  - name: statistical-default
+    metric: "*"
+    z: 6
+    for: 90s
