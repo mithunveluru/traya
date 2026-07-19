@@ -18,6 +18,9 @@ export default defineConfig({
       "/api": {
         target: "http://localhost:8084",
         ws: true,
+        // the bff is cookieless (jwt auth); drop other local apps' cookies
+        configure: (proxy) =>
+          proxy.on("proxyReq", (proxyReq) => proxyReq.removeHeader("cookie")),
       },
     },
   },
