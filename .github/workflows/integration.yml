@@ -5,9 +5,8 @@ name: integration-scenarios
 # stack plus an external checkout, so they run on a schedule and on demand
 # rather than per-push.
 #
-# Set the repository variable FLUXLIMIT_REPO (e.g. https://github.com/you/fluxlimit)
-# to enable the FluxLimit scenario. Without it the job reports that it was
-# skipped rather than passing silently on nothing.
+# FluxLimit is public, so the clone needs no token. Override the repository
+# variable FLUXLIMIT_REPO to point the scenario at a fork instead.
 on:
   workflow_dispatch:
   schedule:
@@ -16,33 +15,23 @@ on:
 jobs:
   fluxlimit-redis-slowdown:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the integration target is configured
-        id: target
-        run: |
-          if [ -z "${{ vars.FLUXLIMIT_REPO }}" ]; then
-            echo "::warning::FLUXLIMIT_REPO is not set — skipping the FluxLimit scenario."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Check out FluxLimit
-        if: steps.target.outputs.enabled == 'true'
-        run: git clone --depth 1 "${{ vars.FLUXLIMIT_REPO }}" "$RUNNER_TEMP/fluxlimit"
+        run: |
+          git clone --depth 1 \
+            "${{ vars.FLUXLIMIT_REPO || 'https://github.com/mithunveluru/fluxlimit' }}" \
+            "$RUNNER_TEMP/fluxlimit"
 
       - uses: actions/setup-java@v4
-        if: steps.target.outputs.enabled == 'true'
         with:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.target.outputs.enabled == 'true'
 
       - name: Bring up the stack
-        if: steps.target.outputs.enabled == 'true'
         run: |
           make up
           for _ in $(seq 1 30); do
@@ -51,7 +40,6 @@ jobs:
           done
 
       - name: Boot the pipeline
-        if: steps.target.outputs.enabled == 'true'
         run: |
           ./gradlew :services:telemetry-gateway:bootRun --quiet &
           ./gradlew :services:stream-processor:bootRun --quiet &
@@ -59,19 +47,20 @@ jobs:
           for _ in $(seq 1 48); do
             curl -sf http://localhost:8085/ready \
               && curl -sf http://localhost:8082/ready \
-              && curl -sf http://localhost:8083/ready && break
+              && curl -sf http://localhost:8083/ready && exit 0
             sleep 5
           done
+          echo "::error::pipeline did not become ready within 4 minutes"
+          exit 1
 
       # Fails the build unless Traya independently blames Redis for the 429 storm.
       - name: FluxLimit — Redis slowdown
-        if: steps.target.outputs.enabled == 'true'
         env:
           FLUXLIMIT_DIR: ${{ runner.temp }}/fluxlimit
         run: bash scripts/scenarios/fluxlimit-redis-slowdown.sh
 
       - name: Diagnostics on failure
-        if: failure() && steps.target.outputs.enabled == 'true'
+        if: failure()
         run: |
           docker exec traya-postgres-1 psql -U traya -d traya \
             -c "SELECT id, title, status, severity FROM incidents ORDER BY detected_at DESC LIMIT 5" || true
