@@ -155,22 +155,51 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
         analyses.increment();
     }
 
-    /** OPENED carries the symptom; UPDATED re-analyzes using the incident's stored opening symptom. */
-    private Symptom symptomFor(IncidentEvent event) {
+    /**
+     * Chooses the perspective the incident is analysed from — the incident's
+     * <b>victim</b>, not whichever series happened to breach first.
+     *
+     * <p>Causes are found downstream: correlation searches a service's providers.
+     * Detection is a race, so a failing dependency's own metric can trip before
+     * the user-facing symptom it causes; analysing from that leaf asks "what
+     * broke Redis?", which has no downstream answer and inverts the story.
+     * Grouping has already labelled the consumer-ward service the victim, so
+     * analysing from there points the search back down the dependency chain.
+     */
+    Symptom symptomFor(IncidentEvent event) {
+        String tenantId = event.getTenantId().toString();
+        String incidentId = event.getIncidentId().toString();
+
+        var victims = jdbc.queryForList(
+                "SELECT s.name AS service, ie.detail, extract(epoch FROM i.onset_at) * 1000 AS onset"
+                        + " FROM incidents i"
+                        + " JOIN incident_services isv ON isv.incident_id = i.id AND isv.role = 'victim'"
+                        + " JOIN services s ON s.id = isv.service_id"
+                        + " JOIN incident_events ie ON ie.incident_id = i.id AND ie.service_name = s.name"
+                        + "   AND ie.event_type IN ('detect', 'attach')"
+                        + " WHERE i.id = ? ORDER BY ie.seq LIMIT 1",
+                incidentId);
+        if (!victims.isEmpty()) {
+            Map<String, Object> row = victims.get(0);
+            String signal = signalFrom(String.valueOf(row.get("detail")));
+            if (signal != null) {
+                return new Symptom(
+                        tenantId, String.valueOf(row.get("service")), signal, ((Number) row.get("onset")).longValue());
+            }
+        }
+
+        // fallback: the signal the incident opened on
         Map<String, String> detail = new java.util.HashMap<>();
         event.getDetail().forEach((k, v) -> detail.put(k.toString(), v.toString()));
         if (detail.containsKey("signal") && detail.containsKey("onset_millis")) {
             return new Symptom(
-                    event.getTenantId().toString(),
-                    detail.get("service"),
-                    detail.get("signal"),
-                    Long.parseLong(detail.get("onset_millis")));
+                    tenantId, detail.get("service"), detail.get("signal"), Long.parseLong(detail.get("onset_millis")));
         }
         var rows = jdbc.queryForList(
                 "SELECT ie.service_name, i.title, extract(epoch FROM i.onset_at) * 1000 AS onset"
                         + " FROM incidents i JOIN incident_events ie ON ie.incident_id = i.id"
                         + " WHERE i.id = ? AND ie.event_type = 'detect' ORDER BY ie.seq LIMIT 1",
-                event.getIncidentId().toString());
+                incidentId);
         if (rows.isEmpty()) {
             return null;
         }
@@ -178,10 +207,13 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
         // title is "<metric> anomaly on <service>"
         String metric = String.valueOf(row.get("title")).split(" anomaly on ")[0];
         return new Symptom(
-                event.getTenantId().toString(),
-                String.valueOf(row.get("service_name")),
-                metric,
-                ((Number) row.get("onset")).longValue());
+                tenantId, String.valueOf(row.get("service_name")), metric, ((Number) row.get("onset")).longValue());
+    }
+
+    /** Timeline details read "{@code <metric> z=±N (rule)}", optionally role-suffixed. */
+    private static String signalFrom(String detail) {
+        int marker = detail.indexOf(" z=");
+        return marker > 0 ? detail.substring(0, marker) : null;
     }
 
     private void persist(String incidentId, String tenantId, RcaResult rca) {

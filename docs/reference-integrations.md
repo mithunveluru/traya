@@ -79,6 +79,30 @@ Measured on the live scenario with the co-symptom restored:
 Pinned by `CandidateScorerTest.providerFailureOutranksCoSymptomOnTheVictimService`
 and guarded by the golden-incident test, whose ranking is unchanged.
 
+### The symptom-selection fix it also forced
+
+Ranking correctly is not enough if the analysis starts from the wrong service.
+Detection is a **race**: a failing provider's own metric (`redis.command.duration`)
+can breach before the user-facing symptom it causes (the 429 storm). Analysis
+used to start from whichever series breached first — so when the provider won,
+Traya asked "what broke Redis?", searched *downstream of a leaf*, found nothing,
+and inverted the story.
+
+`IncidentAnalyzer.symptomFor` now analyses an incident from its **victim**,
+whichever series fired first. Grouping has already labelled the consumer-ward
+service the victim, so starting there points the search back down the
+dependency chain. The original first-breach logic remains as the fallback for
+single-service incidents that have no victim row.
+
+This is what let the last withheld signal — `redis.command.duration` — be
+restored. **FluxLimit now emits every signal it has**; nothing is omitted to
+make the RCA come out right.
+
+Pinned by `RcaFlowIntegrationTest.incidentIsAnalyzedFromItsVictimEvenWhenTheProviderBreachedFirst`,
+which seeds exactly that race (provider `detect` at seq 1, victim `attach` at
+seq 2) and asserts the symptom is the victim's. Mutating the selection back to
+the source role fails it.
+
 ---
 
 ## FluxLimit — Redis slowdown (implemented ✓)
@@ -93,15 +117,20 @@ is the integration surface. Redis-backed token buckets, fail-closed.
   child `redis` server span carries the errored hop when a command exceeds the
   timeout. Gives the `fluxlimit → redis` edge and the source evidence.
 - `HttpTelemetryFilter` — roots each request in a `fluxlimit` span, emits
-  `fluxlimit.rate_limited` (the 429 gauge) and a flat `process.cpu.utilization`.
+  `fluxlimit.rate_limited` (the 429 gauge), `fluxlimit.requests` (throughput,
+  a co-symptom) and `process.cpu.utilization`.
+- `redis.command.duration` — mean command latency on the `redis` service, the
+  same telemetry a Redis exporter would emit. It may breach before the 429s it
+  causes; the victim-perspective fix below is what makes that safe to emit.
 
 **Scenario** (`scripts/scenarios/fluxlimit-redis-slowdown.sh`): warm up healthy
 traffic → `CLIENT PAUSE` the dedicated Redis for ~110 s → Redis commands exceed
 the 100 ms timeout → fail-closed → 429 storm.
 
 **Traya's verdict (real run):**
-- Symptom: `fluxlimit.rate_limited anomaly on fluxlimit` — fluxlimit is the **victim**.
-- Top hypothesis: **`579 error spans in redis 'EVAL'` — confidence High (0.8)** → Redis is the **source**.
+- Symptom: analysed from `fluxlimit`, the **victim** — even on runs where a
+  Redis- or CPU-side series breached first.
+- Top hypothesis: **`637 error spans in redis 'EVAL'` — score 0.873** → Redis is the **source**.
 - Negative evidence: `process.cpu.utilization normal (z=-1.4) on fluxlimit — not resource-bound`.
 
 **Traya changes required:** one general detection rule (`overload`, on

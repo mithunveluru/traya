@@ -3,8 +3,11 @@ package com.traya.intelligence.rca;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.traya.intelligence.correlation.Symptom;
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
+import com.traya.schema.avro.IncidentEvent;
+import com.traya.schema.avro.IncidentEventKind;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
@@ -88,6 +91,9 @@ class RcaFlowIntegrationTest {
 
     @Autowired
     TestRestTemplate rest;
+
+    @Autowired
+    IncidentAnalyzer analyzer;
 
     private void seedWindow(String service, String metric, double baseline, double spikeValue) {
         long now = System.currentTimeMillis();
@@ -181,5 +187,41 @@ class RcaFlowIntegrationTest {
                         .getStatusCode()
                         .value())
                 .isEqualTo(404);
+    }
+
+    /**
+     * Detection is a race: a failing provider's own metric can breach before the
+     * user-facing symptom it causes. Analysing from that provider asks "what
+     * broke the leaf?" — a question with no downstream answer — so the incident
+     * must be analysed from its victim regardless of which series fired first.
+     */
+    @Test
+    void incidentIsAnalyzedFromItsVictimEvenWhenTheProviderBreachedFirst() {
+        jdbc.update("INSERT INTO tenants (id, name) VALUES ('tnt_vic', 'vic') ON CONFLICT DO NOTHING");
+        jdbc.update("INSERT INTO services (id, tenant_id, name) VALUES ('svc_api', 'tnt_vic', 'api'),"
+                + " ('svc_leaf', 'tnt_vic', 'leafdb') ON CONFLICT DO NOTHING");
+        jdbc.update("INSERT INTO incidents (id, tenant_id, title, status, severity, onset_at, detected_at)"
+                + " VALUES ('inc_vic', 'tnt_vic', 'leafdb.query.duration anomaly on leafdb', 'open', 'high',"
+                + " now() - interval '4 minutes', now() - interval '4 minutes')");
+        // the provider won the race and opened the incident; the victim attached after
+        jdbc.update("INSERT INTO incident_services (incident_id, service_id, role) VALUES"
+                + " ('inc_vic', 'svc_leaf', 'source'), ('inc_vic', 'svc_api', 'victim')");
+        jdbc.update("INSERT INTO incident_events (incident_id, seq, ts, event_type, service_name, detail) VALUES"
+                + " ('inc_vic', 1, now() - interval '4 minutes', 'detect', 'leafdb',"
+                + "  'leafdb.query.duration z=9.1 (latency)'),"
+                + " ('inc_vic', 2, now() - interval '3 minutes', 'attach', 'api',"
+                + "  'http.server.duration.p99 z=7.4 (latency)')");
+
+        IncidentEvent event = IncidentEvent.newBuilder()
+                .setTenantId("tnt_vic")
+                .setIncidentId("inc_vic")
+                .setKind(IncidentEventKind.UPDATED)
+                .setOccurredAtEpochMillis(System.currentTimeMillis())
+                .build();
+
+        assertThat(analyzer.symptomFor(event))
+                .isNotNull()
+                .extracting(Symptom::service, Symptom::signalName)
+                .containsExactly("api", "http.server.duration.p99");
     }
 }
