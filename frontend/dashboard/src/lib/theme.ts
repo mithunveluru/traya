@@ -1,39 +1,40 @@
-// One source of truth for colour, shared by DOM (Tailwind classes below) and
-// canvas/SVG (React Flow, the D3 replay) which need raw values.
-//
-// Palette discipline: slate neutrals carry the interface; indigo is the only
-// accent and means "interactive"; red/amber/emerald are reserved for state and
-// never used decoratively.
+// Raw values for canvas/SVG (React Flow, D3), mirroring the CSS tokens so the
+// charts and the chrome can never drift apart.
 export const color = {
-  canvas: "#f8fafc", // slate-50   page
-  surface: "#ffffff", //            panels, rows
-  border: "#e2e8f0", // slate-200  hairlines
-  borderStrong: "#cbd5e1", // slate-300
-  ink: "#0f172a", // slate-900  primary text
-  text: "#334155", // slate-700  body
-  muted: "#64748b", // slate-500  secondary
-  faint: "#94a3b8", // slate-400  tertiary, axes
-  accent: "#4f46e5", // indigo-600 links, selection, series
-  accentSoft: "#eef2ff", // indigo-50
-  critical: "#dc2626", // red-600
-  warning: "#d97706", // amber-600
-  healthy: "#059669", // emerald-600
+  ground: "#fafafb",
+  surface: "#ffffff",
+  sunken: "#f5f6f8",
+  hairline: "#e8eaee",
+  hairlineStrong: "#d7dbe2",
+  ink: "#14161b",
+  ink2: "#4e5462",
+  ink3: "#858b99",
+  brand: "#4f46e5",
+  deploy: "#2563eb",
+  telemetry: "#7c3aed",
+  infra: "#0d9488",
+  ok: "#15a34a",
+  warn: "#d97706",
+  crit: "#dc2626",
 } as const;
 
-export type Tone = "healthy" | "warning" | "critical" | "unknown";
+export type Tone = "ok" | "warn" | "crit" | "unknown";
 
 export function healthTone(health: number | null | undefined): Tone {
   if (health == null) return "unknown";
-  if (health >= 0.9) return "healthy";
-  return health >= 0.6 ? "warning" : "critical";
+  if (health >= 0.9) return "ok";
+  return health >= 0.6 ? "warn" : "crit";
 }
 
 export function healthColor(health: number | null | undefined): string {
   const tone = healthTone(health);
-  if (tone === "healthy") return color.healthy;
-  if (tone === "warning") return color.warning;
-  if (tone === "critical") return color.critical;
-  return color.faint;
+  return tone === "ok"
+    ? color.ok
+    : tone === "warn"
+      ? color.warn
+      : tone === "crit"
+        ? color.crit
+        : color.ink3;
 }
 
 export const SEVERITY_RANK: Record<string, number> = {
@@ -42,3 +43,6 @@ export const SEVERITY_RANK: Record<string, number> = {
   medium: 2,
   low: 1,
 };
+
+/** Series palette for charts — sequenced for distinguishability, never rainbow. */
+export const SERIES = [color.brand, color.telemetry, color.infra, color.deploy, "#be185d"];

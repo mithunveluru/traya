@@ -1,47 +1,163 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 @import "@xyflow/react/dist/style.css";
 
-/* Light, low-contrast-but-legible: readable across a long on-call shift.
-   Every surface is slate; indigo is the only accent and always means
-   "interactive"; red/amber/emerald appear only to convey state. */
+/* ─────────────────────────────────────────────────────────────
+   Traya design tokens.
+   A near-neutral ground so the semantic hues carry all meaning:
+   green = healthy, amber = degraded, red = incident,
+   blue = deployment, purple = telemetry, teal = infrastructure.
+   Indigo is the product accent and always means "interactive".
+   ───────────────────────────────────────────────────────────── */
+@theme {
+  --color-ground: #fafafb;
+  --color-surface: #ffffff;
+  --color-sunken: #f5f6f8;
+  --color-hairline: #e8eaee;
+  --color-hairline-strong: #d7dbe2;
+
+  --color-ink: #14161b;
+  --color-ink-2: #4e5462;
+  --color-ink-3: #858b99;
+
+  --color-brand: #4f46e5;
+  --color-brand-2: #6366f1;
+  --color-brand-wash: #eef0ff;
+
+  --color-deploy: #2563eb;
+  --color-telemetry: #7c3aed;
+  --color-infra: #0d9488;
+  --color-ok: #15a34a;
+  --color-warn: #d97706;
+  --color-crit: #dc2626;
+
+  --radius-card: 14px;
+  --radius-control: 9px;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
 :root {
   color-scheme: light;
+  /* layered, low-opacity elevation — depth without heaviness */
+  --shadow-raise: 0 1px 2px rgba(18, 22, 33, 0.04), 0 1px 3px rgba(18, 22, 33, 0.05);
+  --shadow-hover: 0 2px 4px rgba(18, 22, 33, 0.04), 0 10px 20px -6px rgba(18, 22, 33, 0.1);
+  --shadow-pop: 0 8px 12px -4px rgba(18, 22, 33, 0.08), 0 24px 48px -12px rgba(18, 22, 33, 0.18);
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
-  @apply bg-slate-50 text-slate-700 antialiased;
-  font-feature-settings: "cv05", "ss01";
+  background: var(--color-ground);
+  color: var(--color-ink-2);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv05" 1, "ss01" 1, "calt" 1;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-/* One visible focus treatment for keyboard users, everywhere. */
+/* One focus treatment, everywhere, always visible to keyboards. */
 :focus-visible {
-  outline: 2px solid #4f46e5;
+  outline: 2px solid var(--color-brand);
   outline-offset: 2px;
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
-/* Numbers that line up in tables and readouts. */
 .tnum {
   font-variant-numeric: tabular-nums;
 }
 
-/* Motion is functional only: entrances for loaded content, nothing decorative. */
+/* ── motion: short, eased, and never decorative ───────────── */
 @media (prefers-reduced-motion: no-preference) {
-  .enter {
-    animation: enter 120ms ease-out;
+  .rise {
+    animation: rise 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fade {
+    animation: fade 140ms ease-out both;
+  }
+  .pop {
+    animation: pop 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
 }
 
-@keyframes enter {
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes fade {
   from {
     opacity: 0;
   }
-  to {
-    opacity: 1;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
   }
 }
 
-/* React Flow inherits the light canvas rather than its default dark chrome. */
+/* Skeletons: a slow sheen, not a pulse — reads as "loading", not "broken". */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-sunken) 25%,
+    #eceef2 37%,
+    var(--color-sunken) 63%
+  );
+  background-size: 400% 100%;
+  animation: sheen 1.4s ease infinite;
+}
+@keyframes sheen {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* ── graph canvas ─────────────────────────────────────────── */
 .react-flow__attribution {
   display: none;
+}
+.react-flow__edge-path {
+  transition: stroke 160ms ease, stroke-width 160ms ease;
+}
+/* current flowing along a live dependency edge */
+.edge-flow {
+  stroke-dasharray: 5 7;
+  animation: flow 900ms linear infinite;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.react-flow__controls-button {
+  border: none !important;
+  border-bottom: 1px solid var(--color-hairline) !important;
+  background: var(--color-surface) !important;
+  color: var(--color-ink-2) !important;
+}
+.react-flow__minimap {
+  border: 1px solid var(--color-hairline);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* Scrollbars that don't shout. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d3d7de transparent;
 }
