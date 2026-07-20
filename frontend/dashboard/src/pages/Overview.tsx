@@ -1,118 +1,222 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type IncidentSummary, type ServiceInfo } from "../api";
-import { SeverityBadge, StatusDot } from "../components/badges";
-import { shortTime } from "../lib/format";
+import {
+  Empty,
+  ErrorNote,
+  HealthDot,
+  Loading,
+  Panel,
+  Role,
+  SectionTitle,
+  Segmented,
+  Severity,
+  Status,
+  Input,
+} from "../components/ui";
+import { relativeTime } from "../lib/format";
+import { SEVERITY_RANK } from "../lib/theme";
 import { useIncidentStream } from "../ws";
 
-/** Triage-first: open incidents dominate, healthy services stay calm. */
+type Filter = "open" | "resolved" | "all";
+type SortKey = "severity" | "onset" | "title";
+
+/**
+ * Triage screen. It answers one question — what needs attention — with a
+ * scannable table rather than a wall of cards, and keeps resolved incidents a
+ * filter away instead of a competing section.
+ */
 export default function Overview() {
-  const [services, setServices] = useState<ServiceInfo[]>([]);
-  const [incidents, setIncidents] = useState<IncidentSummary[]>([]);
+  const [services, setServices] = useState<ServiceInfo[] | null>(null);
+  const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>("open");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortKey>("severity");
   const { tick } = useIncidentStream();
 
   useEffect(() => {
     Promise.all([api.services(), api.incidents()])
-      .then(([servicesResponse, incidentsResponse]) => {
-        setServices(servicesResponse.data);
-        setIncidents(incidentsResponse.data);
+      .then(([s, i]) => {
+        setServices(s.data);
+        setIncidents(i.data);
         setError(null);
       })
       .catch((e) => setError(String(e)));
   }, [tick]);
 
-  const open = incidents.filter((incident) => incident.status !== "resolved");
-  const recent = incidents.filter((incident) => incident.status === "resolved").slice(0, 5);
+  const counts = useMemo(() => {
+    const all = incidents ?? [];
+    const open = all.filter((i) => i.status !== "resolved").length;
+    return { open, resolved: all.length - open, all: all.length };
+  }, [incidents]);
 
-  if (error) {
-    return <p className="text-sm text-red-400">Cannot reach the API: {error}</p>;
-  }
+  const rows = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return (incidents ?? [])
+      .filter((i) =>
+        filter === "all" ? true : filter === "open" ? i.status !== "resolved" : i.status === "resolved",
+      )
+      .filter((i) =>
+        term === ""
+          ? true
+          : i.title.toLowerCase().includes(term) ||
+            (i.top_hypothesis ?? "").toLowerCase().includes(term) ||
+            i.affected_services.some((s) => s.name.toLowerCase().includes(term)),
+      )
+      .sort((a, b) => {
+        if (sort === "title") return a.title.localeCompare(b.title);
+        if (sort === "onset") return (b.onset_at ?? "").localeCompare(a.onset_at ?? "");
+        const bySeverity = (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0);
+        return bySeverity !== 0 ? bySeverity : (b.onset_at ?? "").localeCompare(a.onset_at ?? "");
+      });
+  }, [incidents, filter, query, sort]);
+
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!incidents || !services) return <Loading what="incidents" />;
+
+  const header = (key: SortKey, label: string, className = "") => (
+    <th className={`px-3 py-2 text-left font-medium ${className}`}>
+      <button
+        onClick={() => setSort(key)}
+        className={`hover:text-slate-900 ${sort === key ? "text-slate-900" : ""}`}
+      >
+        {label}
+      </button>
+    </th>
+  );
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="enter flex flex-col gap-8">
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-neutral-500">
-          Open incidents
-        </h2>
-        {open.length === 0 ? (
-          <p className="rounded border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm text-emerald-400">
-            All quiet — no open incidents.
-          </p>
+        <SectionTitle
+          action={
+            <div className="flex items-center gap-2">
+              <Input
+                value={query}
+                onChange={setQuery}
+                placeholder="Filter incidents"
+                ariaLabel="Filter incidents"
+                className="w-48"
+              />
+              <Segmented<Filter>
+                value={filter}
+                onChange={setFilter}
+                options={[
+                  { value: "open", label: "Open", count: counts.open },
+                  { value: "resolved", label: "Resolved", count: counts.resolved },
+                  { value: "all", label: "All", count: counts.all },
+                ]}
+              />
+            </div>
+          }
+        >
+          Incidents
+        </SectionTitle>
+
+        {rows.length === 0 ? (
+          <Empty>
+            {filter === "open" ? "No open incidents." : "Nothing matches this filter."}
+          </Empty>
         ) : (
-          <div className="flex flex-col gap-2">
-            {open.map((incident) => (
-              <Link
-                key={incident.id}
-                to={`/incidents/${incident.id}`}
-                className="rounded border border-red-900/60 bg-red-950/30 px-4 py-3 hover:bg-red-950/60"
-              >
-                <div className="flex items-center gap-3">
-                  <SeverityBadge severity={incident.severity} />
-                  <span className="font-medium">{incident.title}</span>
-                  <span className="ml-auto text-xs text-neutral-500">
-                    onset {shortTime(incident.onset_at)}
-                  </span>
-                </div>
-                {incident.top_hypothesis && (
-                  <p className="mt-1 text-sm text-neutral-400">
-                    {incident.top_hypothesis} · {incident.confidence_label} ({incident.confidence})
-                  </p>
-                )}
-              </Link>
-            ))}
-          </div>
+          <Panel className="overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 text-xs text-slate-500">
+                <tr>
+                  {header("severity", "Severity", "w-24")}
+                  {header("title", "Incident")}
+                  <th className="px-3 py-2 text-left font-medium">Services</th>
+                  <th className="px-3 py-2 text-left font-medium">Likely cause</th>
+                  {header("onset", "Onset", "w-24")}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((incident) => (
+                  <tr key={incident.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td className="px-3 py-2.5 align-top">
+                      <Severity level={incident.severity} />
+                    </td>
+                    <td className="px-3 py-2.5 align-top">
+                      <Link
+                        to={`/incidents/${incident.id}`}
+                        className="font-medium text-slate-900 hover:text-indigo-700 hover:underline"
+                      >
+                        {incident.title}
+                      </Link>
+                      <div className="mt-0.5">
+                        <Status value={incident.status} />
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {incident.affected_services.map((service) => (
+                          <span key={service.name} className="flex items-center gap-1">
+                            <span className="text-slate-700">{service.name}</span>
+                            <Role role={service.role} />
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 align-top text-slate-600">
+                      {incident.top_hypothesis ? (
+                        <>
+                          <span className="line-clamp-2">{incident.top_hypothesis}</span>
+                          {incident.confidence_label && (
+                            <span className="text-xs text-slate-400">
+                              {incident.confidence_label} confidence
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-slate-400">Analysing…</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap text-slate-500 tnum">
+                      {relativeTime(incident.onset_at)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
         )}
       </section>
 
       <section>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-neutral-500">
-          Services
-        </h2>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-          {services.map((service) => (
-            <div key={service.id} className="rounded border border-neutral-800 bg-neutral-900 p-3">
-              <div className="flex items-center gap-2">
-                <StatusDot health={service.health} />
-                <span className="truncate font-medium">{service.name}</span>
-              </div>
-              <p className="mt-1 text-xs text-neutral-500">
-                {service.status}
-                {service.health != null && ` · ${(service.health * 100).toFixed(0)}%`}
-              </p>
-              {service.open_incidents.length > 0 && (
-                <Link
-                  to={`/incidents/${service.open_incidents[0]}`}
-                  className="mt-1 block text-xs text-red-400 hover:underline"
-                >
-                  {service.open_incidents.length} open incident
-                  {service.open_incidents.length > 1 ? "s" : ""}
-                </Link>
-              )}
-            </div>
-          ))}
-        </div>
+        <SectionTitle>Services</SectionTitle>
+        {services.length === 0 ? (
+          <Empty>No services discovered yet.</Empty>
+        ) : (
+          <Panel className="overflow-hidden">
+            <table className="w-full text-sm">
+              <tbody>
+                {services.map((service) => (
+                  <tr key={service.id} className="border-b border-slate-100 last:border-0 hover:bg-slate-50">
+                    <td className="w-6 py-2 pl-3">
+                      <HealthDot health={service.health} />
+                    </td>
+                    <td className="py-2 pr-3 font-medium text-slate-900">{service.name}</td>
+                    <td className="py-2 pr-3 capitalize text-slate-500">{service.status}</td>
+                    <td className="py-2 pr-3 text-slate-500 tnum">
+                      {service.health == null ? "—" : `${(service.health * 100).toFixed(0)}%`}
+                    </td>
+                    <td className="py-2 pr-3 text-right">
+                      {service.open_incidents.length > 0 && (
+                        <Link
+                          to={`/incidents/${service.open_incidents[0]}`}
+                          className="text-red-700 hover:underline"
+                        >
+                          {service.open_incidents.length} open
+                        </Link>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        )}
       </section>
-
-      {recent.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-neutral-500">
-            Recently resolved
-          </h2>
-          <div className="flex flex-col gap-1">
-            {recent.map((incident) => (
-              <Link
-                key={incident.id}
-                to={`/incidents/${incident.id}`}
-                className="flex items-center gap-3 rounded px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-900"
-              >
-                <SeverityBadge severity={incident.severity} />
-                {incident.title}
-                <span className="ml-auto text-xs text-neutral-600">{incident.id}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
     </div>
   );
 }

@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import * as d3 from "d3";
 import { api, type Replay as ReplayData } from "../api";
+import { Button, Empty, ErrorNote, Loading, Panel } from "../components/ui";
 import { shortValue } from "../lib/format";
+import { color } from "../lib/theme";
 
-const LANE_HEIGHT = 64;
-const MARGIN = { left: 8, right: 200 };
+const LANE_HEIGHT = 60;
+const MARGIN = { left: 8, right: 210 };
 
 /**
- * The D3 piece (and only D3 piece, per architecture): synchronized
- * multi-lane replay — one shared clock, one scrubber, every signal aligned.
+ * The one D3 view: every signal on a single shared clock with a scrubber, so
+ * "what moved first" is answerable by eye. One accent series, muted grid,
+ * event markers that fill in as the cursor passes them.
  */
 export default function Replay() {
   const { id } = useParams<{ id: string }>();
@@ -22,7 +25,10 @@ export default function Replay() {
 
   useEffect(() => {
     if (id) {
-      api.replay(id).then(setReplay).catch((e) => setError(String(e)));
+      api
+        .replay(id)
+        .then(setReplay)
+        .catch((e) => setError(String(e)));
     }
   }, [id]);
 
@@ -35,9 +41,7 @@ export default function Replay() {
   }, [replay]);
 
   useEffect(() => {
-    if (!playing) {
-      return;
-    }
+    if (!playing) return;
     const interval = window.setInterval(
       () =>
         setCursor((position) => {
@@ -53,15 +57,10 @@ export default function Replay() {
   }, [playing]);
 
   const model = useMemo(() => {
-    if (!replay || replay.series.length === 0) {
-      return null;
-    }
+    if (!replay || replay.series.length === 0) return null;
     const allTs = replay.series.flatMap((series) => series.points.map((point) => point[0]));
     const eventTs = replay.events.map((event) => Date.parse(event.ts));
-    const domain: [number, number] = [
-      Math.min(...allTs, ...eventTs),
-      Math.max(...allTs, ...eventTs),
-    ];
+    const domain: [number, number] = [Math.min(...allTs, ...eventTs), Math.max(...allTs, ...eventTs)];
     const x = d3
       .scaleLinear()
       .domain(domain)
@@ -70,7 +69,7 @@ export default function Replay() {
       const y = d3
         .scaleLinear()
         .domain([0, d3.max(series.points, (point) => point[1]) || 1])
-        .range([LANE_HEIGHT - 10, 8]);
+        .range([LANE_HEIGHT - 12, 10]);
       const line = d3
         .line<[number, number]>()
         .x((point) => x(point[0]))
@@ -80,15 +79,13 @@ export default function Replay() {
     return { x, lanes, domain };
   }, [replay, width]);
 
-  if (error) {
-    return <p className="text-sm text-red-400">{error}</p>;
-  }
-  if (!replay || !model) {
-    return <p className="text-sm text-neutral-500">Loading replay…</p>;
-  }
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!replay) return <Loading what="replay" />;
+  if (!model) return <Empty>No telemetry recorded in this incident’s window.</Empty>;
+
   const cursorTs = model.domain[0] + cursor * (model.domain[1] - model.domain[0]);
   const cursorX = model.x(cursorTs);
-  const totalHeight = model.lanes.length * LANE_HEIGHT + 30;
+  const totalHeight = model.lanes.length * LANE_HEIGHT + 28;
 
   const valueAt = (points: [number, number][]): number | null => {
     const before = points.filter((point) => point[0] <= cursorTs);
@@ -96,28 +93,26 @@ export default function Replay() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-center gap-4">
-        <div>
-          <Link to={`/incidents/${id}`} className="text-xs text-neutral-500 hover:underline">
-            ← incident
-          </Link>
-          <h1 className="text-lg font-semibold">Timeline replay</h1>
+    <div className="enter flex flex-col gap-4">
+      <header>
+        <Link to={`/incidents/${id}`} className="text-sm text-slate-500 hover:text-slate-900">
+          ← Incident
+        </Link>
+        <div className="mt-2 flex items-center gap-4">
+          <h1 className="text-lg font-semibold text-slate-900">Timeline replay</h1>
+          <span className="ml-auto text-sm text-slate-500 tnum">
+            {new Date(cursorTs).toISOString().slice(11, 19)}Z
+          </span>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (cursor >= 1) setCursor(0);
+              setPlaying((v) => !v);
+            }}
+          >
+            {playing ? "Pause" : "Play"}
+          </Button>
         </div>
-        <button
-          className="ml-auto rounded bg-amber-600 px-4 py-1.5 text-sm font-semibold text-neutral-950 hover:bg-amber-500"
-          onClick={() => {
-            if (cursor >= 1) {
-              setCursor(0);
-            }
-            setPlaying((value) => !value);
-          }}
-        >
-          {playing ? "Pause" : "Play"}
-        </button>
-        <span className="w-40 text-right text-sm tabular-nums text-neutral-400">
-          {new Date(cursorTs).toISOString().slice(11, 19)}Z
-        </span>
       </header>
 
       <input
@@ -129,11 +124,11 @@ export default function Replay() {
           setPlaying(false);
           setCursor(Number(e.target.value) / 1000);
         }}
-        className="w-full accent-amber-600"
-        aria-label="replay scrubber"
+        className="w-full accent-indigo-600"
+        aria-label="Replay position"
       />
 
-      <div className="rounded border border-neutral-800 bg-neutral-900 p-2">
+      <Panel className="p-2">
         <svg ref={svgRef} width="100%" height={totalHeight}>
           {model.lanes.map((lane, index) => {
             const value = valueAt(lane.series.points);
@@ -142,20 +137,20 @@ export default function Replay() {
                 <line
                   x1={MARGIN.left}
                   x2={width - MARGIN.right}
-                  y1={LANE_HEIGHT - 10}
-                  y2={LANE_HEIGHT - 10}
-                  stroke="#262626"
+                  y1={LANE_HEIGHT - 12}
+                  y2={LANE_HEIGHT - 12}
+                  stroke={color.border}
                 />
-                <path d={lane.path} fill="none" stroke="#d97706" strokeWidth={1.5} />
-                <text x={width - MARGIN.right + 10} y={LANE_HEIGHT / 2 - 8} fill="#a3a3a3" fontSize={11}>
+                <path d={lane.path} fill="none" stroke={color.accent} strokeWidth={1.5} />
+                <text x={width - MARGIN.right + 12} y={LANE_HEIGHT / 2 - 6} fill={color.muted} fontSize={11}>
                   {lane.series.service} · {lane.series.name}
                 </text>
                 <text
-                  x={width - MARGIN.right + 10}
-                  y={LANE_HEIGHT / 2 + 8}
-                  fill="#fbbf24"
+                  x={width - MARGIN.right + 12}
+                  y={LANE_HEIGHT / 2 + 10}
+                  fill={color.ink}
                   fontSize={12}
-                  className="tabular-nums"
+                  className="tnum"
                 >
                   {value == null ? "—" : shortValue(value)}
                 </text>
@@ -171,14 +166,14 @@ export default function Replay() {
                   x1={eventX}
                   x2={eventX}
                   y1={0}
-                  y2={totalHeight - 24}
-                  stroke={passed ? "#ef4444" : "#404040"}
+                  y2={totalHeight - 22}
+                  stroke={passed ? color.critical : color.border}
                   strokeDasharray="3"
                 />
                 <text
-                  x={eventX + 3}
-                  y={totalHeight - 12}
-                  fill={passed ? "#f87171" : "#525252"}
+                  x={eventX + 4}
+                  y={totalHeight - 8}
+                  fill={passed ? color.critical : color.faint}
                   fontSize={10}
                 >
                   {event.type}
@@ -186,13 +181,12 @@ export default function Replay() {
               </g>
             );
           })}
-          <line x1={cursorX} x2={cursorX} y1={0} y2={totalHeight - 24} stroke="#fbbf24" strokeWidth={1.5} />
+          <line x1={cursorX} x2={cursorX} y1={0} y2={totalHeight - 22} stroke={color.ink} strokeWidth={1} />
         </svg>
-      </div>
+      </Panel>
 
-      <p className="text-xs text-neutral-600">
-        {replay.series.length} signals aligned on one clock · event markers turn red as the scrubber
-        passes them.
+      <p className="text-xs text-slate-500">
+        {replay.series.length} signals on one clock · markers turn red as the cursor passes them.
       </p>
     </div>
   );

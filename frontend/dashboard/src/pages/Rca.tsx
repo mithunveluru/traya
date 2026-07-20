@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type IncidentDetail } from "../api";
-import { shortTime } from "../lib/format";
+import { Button, Empty, ErrorNote, Input, Loading, Panel, SectionTitle } from "../components/ui";
 
 const VERDICTS = [
   ["correct", "Correct"],
@@ -9,7 +9,7 @@ const VERDICTS = [
   ["incorrect", "Incorrect"],
 ] as const;
 
-/** Ranked hypotheses with receipts, and the feedback loop that calibrates confidence (ADR-6). */
+/** Ranked hypotheses with their receipts, and the feedback that calibrates confidence. */
 export default function Rca() {
   const { id } = useParams<{ id: string }>();
   const [incident, setIncident] = useState<IncidentDetail | null>(null);
@@ -19,115 +19,122 @@ export default function Rca() {
 
   useEffect(() => {
     if (id) {
-      api.incident(id).then(setIncident).catch((e) => setError(String(e)));
+      api
+        .incident(id)
+        .then(setIncident)
+        .catch((e) => setError(String(e)));
     }
   }, [id]);
 
-  if (error) {
-    return <p className="text-sm text-red-400">{error}</p>;
-  }
-  if (!incident) {
-    return <p className="text-sm text-neutral-500">Loading…</p>;
-  }
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!incident) return <Loading what="analysis" />;
   const analysis = incident.analysis;
-  if (!analysis) {
-    return <p className="text-sm text-neutral-500">No analysis yet for {incident.title}.</p>;
-  }
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="enter flex flex-col gap-8">
       <header>
-        <Link to={`/incidents/${id}`} className="text-xs text-neutral-500 hover:underline">
+        <Link to={`/incidents/${id}`} className="text-sm text-slate-500 hover:text-slate-900">
           ← {incident.title}
         </Link>
-        <h1 className="mt-1 text-lg font-semibold">Root cause analysis</h1>
-        <p className="text-sm text-neutral-400">
-          {analysis.competingHypotheses
-            ? "Competing hypotheses — the top candidates are too close to call."
-            : `Confidence ${analysis.confidenceLabel} (${analysis.confidence})`}
-          <span className="ml-2 text-xs text-neutral-600">engine {analysis.engineVersion}</span>
-        </p>
+        <h1 className="mt-2 text-lg font-semibold text-slate-900">Root cause analysis</h1>
+        {analysis && (
+          <p className="mt-1 text-sm text-slate-500">
+            {analysis.competingHypotheses
+              ? "Competing hypotheses — the top candidates are too close to call."
+              : `${analysis.confidenceLabel} confidence (${analysis.confidence})`}
+            <span className="text-slate-400"> · engine {analysis.engineVersion}</span>
+          </p>
+        )}
       </header>
 
-      <ol className="flex flex-col gap-3">
-        {analysis.candidates.map((candidate, index) => (
-          <li key={index} className="rounded border border-neutral-800 bg-neutral-900 p-4">
-            <div className="flex items-baseline gap-3">
-              <span className="text-lg font-semibold text-neutral-500">#{index + 1}</span>
-              <span className="font-medium">{candidate.scored.candidate.description}</span>
-              <span className="ml-auto shrink-0 text-xs text-neutral-500">
-                {candidate.scored.candidate.service}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded bg-neutral-800">
-                <div
-                  className="h-full bg-amber-600"
-                  style={{ width: `${candidate.normalizedScore * 100}%` }}
-                />
-              </div>
-              <span className="w-12 text-right text-xs tabular-nums text-neutral-400">
-                {candidate.scored.score.toFixed(3)}
-              </span>
-            </div>
-            <ul className="mt-2 flex flex-col gap-1 text-sm text-neutral-400">
-              {candidate.scored.evidence.map((evidence, evidenceIndex) => (
-                <li key={evidenceIndex}>
-                  <span className="mr-1.5 rounded bg-neutral-800 px-1.5 py-0.5 text-[10px] uppercase">
-                    {evidence.type}
-                  </span>
-                  {evidence.description}
-                </li>
+      {!analysis ? (
+        <Empty>No analysis yet for this incident.</Empty>
+      ) : (
+        <>
+          <section>
+            <SectionTitle>Ranked candidates</SectionTitle>
+            <Panel className="overflow-hidden">
+              {analysis.candidates.map((candidate, index) => (
+                <div key={index} className="border-b border-slate-100 p-4 last:border-0">
+                  <div className="flex items-baseline gap-3">
+                    <span className="w-5 shrink-0 text-sm text-slate-400 tnum">{index + 1}</span>
+                    <span className="font-medium text-slate-900">
+                      {candidate.scored.candidate.description}
+                    </span>
+                    <span className="ml-auto shrink-0 text-xs text-slate-500">
+                      {candidate.scored.candidate.service}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center gap-3 pl-8">
+                    <div className="h-1 w-40 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full bg-indigo-500"
+                        style={{ width: `${Math.max(candidate.normalizedScore * 100, 2)}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-slate-500 tnum">
+                      {candidate.scored.score.toFixed(3)}
+                    </span>
+                  </div>
+                  <ul className="mt-2 flex flex-col gap-1 pl-8 text-sm text-slate-600">
+                    {candidate.scored.evidence.map((evidence, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span className="w-14 shrink-0 text-xs lowercase text-slate-400">
+                          {evidence.type}
+                        </span>
+                        <span>{evidence.description}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-            </ul>
-          </li>
-        ))}
-      </ol>
+            </Panel>
+          </section>
 
-      {analysis.negativeEvidence.length > 0 && (
-        <section className="rounded border border-dashed border-neutral-800 p-4 text-sm text-neutral-500">
-          <h2 className="mb-1 text-xs font-semibold uppercase tracking-widest">Ruled out</h2>
-          {analysis.negativeEvidence.map((negative, index) => (
-            <p key={index}>{negative.description}</p>
-          ))}
-        </section>
+          {analysis.negativeEvidence.length > 0 && (
+            <section>
+              <SectionTitle>Ruled out</SectionTitle>
+              <Panel className="p-4 text-sm text-slate-500">
+                {analysis.negativeEvidence.map((negative, index) => (
+                  <p key={index}>{negative.description}</p>
+                ))}
+              </Panel>
+            </section>
+          )}
+
+          <section>
+            <SectionTitle>Was this analysis correct?</SectionTitle>
+            <Panel className="p-4">
+              {sent ? (
+                <p className="text-sm text-slate-600">Recorded “{sent}”. Thanks.</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  {VERDICTS.map(([verdict, label]) => (
+                    <Button
+                      key={verdict}
+                      onClick={() =>
+                        api
+                          .feedback(id!, verdict, comment)
+                          .then(() => setSent(label))
+                          .catch((e) => setError(String(e)))
+                      }
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                  <Input
+                    value={comment}
+                    onChange={setComment}
+                    placeholder="Optional comment"
+                    ariaLabel="Feedback comment"
+                    className="min-w-48 flex-1"
+                  />
+                </div>
+              )}
+            </Panel>
+          </section>
+        </>
       )}
-
-      <section className="rounded border border-neutral-800 bg-neutral-900 p-4">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-neutral-500">
-          Was this analysis right?
-        </h2>
-        {sent ? (
-          <p className="text-sm text-emerald-400">Thanks — recorded "{sent}".</p>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {VERDICTS.map(([verdict, label]) => (
-              <button
-                key={verdict}
-                className="rounded border border-neutral-700 px-3 py-1.5 text-sm hover:border-amber-600 hover:text-amber-400"
-                onClick={() =>
-                  api
-                    .feedback(id!, verdict, comment)
-                    .then(() => setSent(label))
-                    .catch((e) => setError(String(e)))
-                }
-              >
-                {label}
-              </button>
-            ))}
-            <input
-              className="min-w-48 flex-1 rounded border border-neutral-700 bg-neutral-950 px-3 py-1.5 text-sm"
-              placeholder="optional comment"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-            />
-          </div>
-        )}
-      </section>
-
-      <p className="text-xs text-neutral-600">
-        Incident onset {shortTime(incident.onset_at)} · confidence is a heuristic score, not a
-        probability.
-      </p>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import { tokenStore } from "./api";
 import { useIncidentStream } from "./ws";
+import { Button, Input, Panel } from "./components/ui";
 import Overview from "./pages/Overview";
 import Dependencies from "./pages/Dependencies";
 import IncidentDetails from "./pages/IncidentDetails";
@@ -11,46 +12,55 @@ import Replay from "./pages/Replay";
 function TokenGate({ onSet }: { onSet: () => void }) {
   const [value, setValue] = useState("");
   return (
-    <div className="flex h-screen items-center justify-center">
-      <div className="w-[28rem] rounded border border-neutral-800 bg-neutral-900 p-6">
-        <h1 className="mb-1 text-lg font-semibold">Traya</h1>
-        <p className="mb-4 text-sm text-neutral-400">
-          Paste an access token (<code className="text-neutral-300">make token</code> in the repo).
+    <div className="flex h-screen items-center justify-center px-4">
+      <Panel className="w-full max-w-sm p-6">
+        <h1 className="text-base font-semibold text-slate-900">Traya</h1>
+        <p className="mt-1 mb-4 text-sm text-slate-500">
+          Paste an access token — run <code className="text-slate-700">make token</code> in the repo.
         </p>
-        <input
-          className="mb-3 w-full rounded border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm"
-          placeholder="eyJhbGciOi..."
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <button
-          className="w-full rounded bg-amber-600 py-2 text-sm font-semibold text-neutral-950 hover:bg-amber-500"
-          onClick={() => {
-            tokenStore.set(value.trim());
-            onSet();
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (value.trim()) {
+              tokenStore.set(value.trim());
+              onSet();
+            }
           }}
         >
-          Enter
-        </button>
-      </div>
+          <Input value={value} onChange={setValue} placeholder="eyJhbGciOi…" ariaLabel="Access token" />
+          <Button variant="primary" type="submit">
+            Continue
+          </Button>
+        </form>
+      </Panel>
     </div>
   );
 }
 
-/** Live incident toast: conclusion-first — one line and a link, not a wall of data. */
-function LiveBanner() {
+/**
+ * Live incidents arrive as a single quiet line, not a coloured banner: it
+ * states what changed and links to it. Resolutions are not interruptions.
+ */
+function LiveNotice() {
   const { latest } = useIncidentStream();
   if (!latest || latest.kind === "RESOLVED") {
     return null;
   }
+  const title = latest.detail.title ?? latest.incident_id;
   return (
-    <Link
-      to={`/incidents/${latest.incident_id}`}
-      className="block border-b border-amber-900 bg-amber-950/60 px-4 py-1.5 text-sm text-amber-300 hover:bg-amber-950"
-    >
-      ⚡ {latest.kind.toLowerCase()} · {latest.detail.title ?? latest.incident_id}
-      {latest.detail.hypothesis ? ` — ${latest.detail.hypothesis}` : ""}
-    </Link>
+    <div className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-6xl items-center gap-2 px-6 py-2 text-sm">
+        <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500" aria-hidden />
+        <span className="text-slate-500">{latest.kind.toLowerCase()}</span>
+        <Link to={`/incidents/${latest.incident_id}`} className="text-slate-900 hover:underline">
+          {title}
+        </Link>
+        {latest.detail.hypothesis && (
+          <span className="truncate text-slate-500">— {latest.detail.hypothesis}</span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -59,35 +69,40 @@ export default function App() {
   if (!hasToken) {
     return <TokenGate onSet={() => setHasToken(true)} />;
   }
-  const nav = "px-3 py-1.5 rounded text-sm hover:bg-neutral-800";
-  const active = ({ isActive }: { isActive: boolean }) =>
-    `${nav} ${isActive ? "bg-neutral-800 text-neutral-100" : "text-neutral-400"}`;
+  const link = ({ isActive }: { isActive: boolean }) =>
+    `border-b-2 pb-2.5 pt-3 text-sm transition-colors ${
+      isActive
+        ? "border-indigo-600 font-medium text-slate-900"
+        : "border-transparent text-slate-600 hover:text-slate-900"
+    }`;
   return (
     <div className="min-h-screen">
-      <header className="flex items-center gap-4 border-b border-neutral-800 px-4 py-2.5">
-        <Link to="/" className="font-semibold tracking-wide text-amber-500">
-          TRAYA
-        </Link>
-        <nav className="flex gap-1">
-          <NavLink to="/" end className={active}>
-            Overview
-          </NavLink>
-          <NavLink to="/dependencies" className={active}>
-            Dependencies
-          </NavLink>
-        </nav>
-        <button
-          className="ml-auto text-xs text-neutral-500 hover:text-neutral-300"
-          onClick={() => {
-            tokenStore.clear();
-            setHasToken(false);
-          }}
-        >
-          sign out
-        </button>
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-6 px-6">
+          <Link to="/" className="py-3 text-sm font-semibold text-slate-900">
+            Traya
+          </Link>
+          <nav className="flex gap-5">
+            <NavLink to="/" end className={link}>
+              Overview
+            </NavLink>
+            <NavLink to="/dependencies" className={link}>
+              Dependencies
+            </NavLink>
+          </nav>
+          <button
+            className="ml-auto text-sm text-slate-500 hover:text-slate-900"
+            onClick={() => {
+              tokenStore.clear();
+              setHasToken(false);
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
-      <LiveBanner />
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <LiveNotice />
+      <main className="mx-auto max-w-6xl px-6 py-8">
         <Routes>
           <Route path="/" element={<Overview />} />
           <Route path="/dependencies" element={<Dependencies />} />
