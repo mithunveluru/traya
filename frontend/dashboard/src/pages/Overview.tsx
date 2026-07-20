@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type IncidentSummary, type ServiceInfo } from "../api";
+import { api, type ChangeEvent, type IncidentSummary, type ServiceInfo } from "../api";
 import {
   Empty,
   ErrorNote,
@@ -29,6 +29,7 @@ type SortKey = "severity" | "onset" | "title";
 export default function Overview() {
   const [services, setServices] = useState<ServiceInfo[] | null>(null);
   const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
+  const [changes, setChanges] = useState<ChangeEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("open");
   const [query, setQuery] = useState("");
@@ -43,6 +44,11 @@ export default function Overview() {
         setError(null);
       })
       .catch((e) => setError(String(e)));
+    // the change log is context, not the headline: its absence never blocks triage
+    api
+      .changes()
+      .then((c) => setChanges(c.data))
+      .catch(() => setChanges([]));
   }, [tick]);
 
   const counts = useMemo(() => {
@@ -181,6 +187,34 @@ export default function Overview() {
           </Panel>
         )}
       </section>
+
+      {changes.length > 0 && (
+        <section>
+          <SectionTitle
+            action={<span className="text-xs text-slate-400">Correlated against every incident</span>}
+          >
+            Recent changes
+          </SectionTitle>
+          <Panel className="overflow-hidden">
+            <table className="w-full text-sm">
+              <tbody>
+                {changes.map((change) => (
+                  <tr key={change.id} className="border-b border-slate-100 last:border-0">
+                    <td className="w-16 py-2 pl-3 text-slate-500 tnum">
+                      {relativeTime(change.occurred_at)}
+                    </td>
+                    <td className="w-20 py-2 text-slate-500">{change.type}</td>
+                    <td className="py-2 font-medium text-slate-900">{change.service}</td>
+                    <td className="py-2 pr-3 text-right text-slate-600 tnum">
+                      {change.version ?? "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Panel>
+        </section>
+      )}
 
       <section>
         <SectionTitle>Services</SectionTitle>

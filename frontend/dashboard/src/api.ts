@@ -84,6 +84,15 @@ export interface ServiceInfo {
   open_incidents: string[];
 }
 
+export interface ChangeEvent {
+  id: string;
+  service: string;
+  type: string;
+  version: string | null;
+  occurred_at: string;
+  payload: Record<string, string>;
+}
+
 export interface GraphNode {
   name: string;
   type: "service" | "resource";
@@ -128,6 +137,7 @@ export const api = {
   timeline: (id: string) => get<{ events: TimelineEvent[] }>(`/api/v1/incidents/${id}/timeline`),
   replay: (id: string) => get<Replay>(`/api/v1/incidents/${id}/replay`),
   services: () => get<{ data: ServiceInfo[] }>("/api/v1/services"),
+  changes: (limit = 8) => get<{ data: ChangeEvent[] }>(`/api/v1/changes?limit=${limit}`),
   dependencies: () => get<{ nodes: GraphNode[]; edges: GraphEdge[] }>("/api/v1/dependencies"),
   feedback: async (id: string, verdict: string, comment: string) => {
     const response = await fetch(`/api/v1/incidents/${id}/feedback`, {

@@ -152,6 +152,11 @@ class ApiBffIntegrationTest {
         jdbc.update("INSERT INTO analysis_results (id, incident_id, engine_version, candidates, confidence) VALUES"
                 + " ('ana_1', 'inc_a1', 'rca-1.0.0',"
                 + " '{\"topHypothesis\":\"payment pool exhaustion\",\"confidenceLabel\":\"High\"}', 0.92)");
+        jdbc.update(
+                "INSERT INTO events (id, tenant_id, service_id, event_type, version, payload, occurred_at,"
+                        + " idempotency_key) VALUES ('evt_a1', 'tnt_a', 'svc_pay', 'deploy', '2.3.1',"
+                        + " '{\"commit\":\"abc123\"}'::jsonb, ?, 'deploy:payment:2.3.1')",
+                Timestamp.from(ONSET.minusSeconds(120)));
         clickhouse.update(
                 "INSERT INTO metrics (tenant_id, service_name, service_version, name, ts, value, attributes,"
                         + " trace_id, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -219,6 +224,28 @@ class ApiBffIntegrationTest {
         assertThat(series.path("service").asText()).isEqualTo("payment");
         assertThat(series.path("name").asText()).isEqualTo("db.pool.pending");
         assertThat(series.path("points").size()).isGreaterThan(0);
+    }
+
+    @Test
+    void changesReturnTheChangeLogAndStayTenantScoped() throws Exception {
+        seed();
+        JsonNode changes = get("/api/v1/changes", headers("tnt_a", "viewer"));
+        JsonNode deploy = changes.path("data").path(0);
+        assertThat(deploy.path("service").asText()).isEqualTo("payment");
+        assertThat(deploy.path("type").asText()).isEqualTo("deploy");
+        assertThat(deploy.path("version").asText()).isEqualTo("2.3.1");
+        assertThat(deploy.path("occurred_at").asText()).isNotBlank();
+        assertThat(deploy.path("payload").path("commit").asText()).isEqualTo("abc123");
+
+        // filterable by service, and never leaks across tenants
+        assertThat(get("/api/v1/changes?service=payment", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isNotEmpty();
+        assertThat(get("/api/v1/changes?service=checkout", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
+        assertThat(get("/api/v1/changes", headers("tnt_b", "viewer")).path("data"))
+                .isEmpty();
     }
 
     @Test
