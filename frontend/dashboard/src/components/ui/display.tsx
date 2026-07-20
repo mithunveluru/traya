@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { CheckCircle2, CircleDashed, CircleDot } from "lucide-react";
 import { healthTone } from "../../lib/theme";
 
 /* ── Surfaces ────────────────────────────────────────────────
-   One card. Thin hairline, soft raise, 14px radius, generous inner
-   spacing. `interactive` adds a restrained lift on hover. */
+   One card. Thin hairline, soft raise, 14px radius. `interactive`
+   adds a restrained lift on hover. */
 
 export function Card({
   children,
@@ -43,59 +44,92 @@ export function Card({
   );
 }
 
-/* ── Status vocabulary ──────────────────────────────────────
-   Severity, lifecycle status, role and health each have exactly one
-   representation across the whole product. */
+/* ── Severity ────────────────────────────────────────────────
+   A level meter, not a coloured pill: four ascending bars where the
+   filled count *is* the magnitude. Readable at a glance in a dense
+   table, and the shape carries the meaning even without colour. */
 
-const SEVERITY: Record<string, { dot: string; text: string; bg: string }> = {
-  critical: { dot: "bg-crit", text: "text-[#b42318]", bg: "bg-[#fef3f2]" },
-  high: { dot: "bg-[#ea580c]", text: "text-[#c2410c]", bg: "bg-[#fff7ed]" },
-  medium: { dot: "bg-warn", text: "text-[#b45309]", bg: "bg-[#fffbeb]" },
-  low: { dot: "bg-ink-3", text: "text-ink-2", bg: "bg-sunken" },
+const LEVEL: Record<string, { bars: number; color: string; text: string }> = {
+  critical: { bars: 4, color: "var(--color-crit)", text: "text-[#b42318]" },
+  high: { bars: 3, color: "#ea580c", text: "text-[#c2410c]" },
+  medium: { bars: 2, color: "var(--color-warn)", text: "text-[#b45309]" },
+  low: { bars: 1, color: "var(--color-ink-3)", text: "text-ink-3" },
 };
 
-export function Severity({ level, dense = false }: { level: string; dense?: boolean }) {
-  const s = SEVERITY[level] ?? SEVERITY.low;
-  if (dense) {
-    return (
-      <span className="inline-flex items-center gap-1.5">
-        <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden />
-        <span className={`text-[13px] capitalize ${s.text}`}>{level}</span>
-      </span>
-    );
-  }
+export function SeverityMeter({ level, size = 12 }: { level: string; size?: number }) {
+  const { bars, color } = LEVEL[level] ?? LEVEL.low;
+  const unit = size / 4.6;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${s.bg} ${s.text}`}
+    <svg
+      width={size * 1.18}
+      height={size}
+      viewBox={`0 0 ${size * 1.18} ${size}`}
+      aria-hidden
+      className="shrink-0"
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden />
-      {level}
+      {[0, 1, 2, 3].map((i) => {
+        const h = (i + 1) * (size / 4.4);
+        return (
+          <rect
+            key={i}
+            x={i * unit * 1.35}
+            y={size - h}
+            width={unit * 0.85}
+            height={h}
+            rx={unit * 0.28}
+            fill={i < bars ? color : "var(--color-hairline-strong)"}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+export function Severity({ level, dense = false }: { level: string; dense?: boolean }) {
+  const { text } = LEVEL[level] ?? LEVEL.low;
+  return (
+    <span className="inline-flex items-center gap-1.5" title={`${level} severity`}>
+      <SeverityMeter level={level} size={dense ? 11 : 12} />
+      <span
+        className={`capitalize ${dense ? "text-[12px]" : "text-[13px] font-medium"} ${
+          dense ? "text-ink-2" : text
+        }`}
+      >
+        {level}
+      </span>
     </span>
   );
 }
 
-export function StatusPill({ value }: { value: string }) {
-  const open = value !== "resolved";
+/* ── Lifecycle status ────────────────────────────────────────
+   Icon plus plain text, the way a version-control UI states a state. */
+
+export function Status({ value }: { value: string }) {
+  const resolved = value === "resolved";
+  const analysing = value === "correlating" || value === "watching" || value === "suspected";
+  const Icon = resolved ? CheckCircle2 : analysing ? CircleDashed : CircleDot;
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium capitalize ${
-        open
-          ? "border-hairline-strong bg-surface text-ink-2"
-          : "border-transparent bg-sunken text-ink-3"
+      className={`inline-flex items-center gap-1.5 text-[12.5px] capitalize ${
+        resolved ? "text-ink-3" : "text-ink-2"
       }`}
     >
+      <Icon size={13} className={resolved ? "text-ok" : analysing ? "text-ink-3" : "text-brand"} />
       {value}
     </span>
   );
 }
 
+/* ── Role ────────────────────────────────────────────────────
+   Source is the thing to look at; victim is context. Weight and
+   colour say that — no chip required. */
+
 export function RoleTag({ role }: { role: string }) {
   const source = role === "source";
   return (
     <span
-      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${
-        source ? "bg-[#fef3f2] text-[#b42318]" : "bg-sunken text-ink-3"
-      }`}
+      className={`text-[11.5px] ${source ? "font-medium text-crit" : "text-ink-3"}`}
+      title={source ? "Where the failure originates" : "Affected by the failure"}
     >
       {source ? "source" : "victim"}
     </span>
@@ -122,24 +156,24 @@ export function HealthDot({
   );
 }
 
-/** A quiet metadata tag: type labels, counts, versions. */
-export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?: "neutral" | "deploy" | "telemetry" | "infra" }) {
+/** Versions and identifiers: monospace text, no container. */
+export function Tag({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "deploy" | "telemetry" | "infra";
+}) {
   const tones = {
-    neutral: "bg-sunken text-ink-2",
-    deploy: "bg-[#eff6ff] text-[#1d4ed8]",
-    telemetry: "bg-[#f5f3ff] text-[#6d28d9]",
-    infra: "bg-[#f0fdfa] text-[#0f766e]",
+    neutral: "text-ink-2",
+    deploy: "text-deploy",
+    telemetry: "text-telemetry",
+    infra: "text-infra",
   };
-  return (
-    <span
-      className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] ${tones[tone]}`}
-    >
-      {children}
-    </span>
-  );
+  return <span className={`font-mono text-[11.5px] ${tones[tone]}`}>{children}</span>;
 }
 
-/** Confidence rendered as a ring — honest, compact, and glanceable. */
+/** Confidence rendered as a ring — honest, compact, glanceable. */
 export function ConfidenceRing({ value, label }: { value: number; label: string }) {
   const r = 15;
   const c = 2 * Math.PI * r;

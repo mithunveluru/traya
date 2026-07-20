@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { IncidentSummary } from "../api";
-import { Card, ConfidenceRing, RoleTag, Severity, StatusPill } from "./ui/display";
+import { Card, ConfidenceRing, RoleTag, Severity, Status } from "./ui/display";
 import { relativeTime } from "../lib/format";
 
 /**
@@ -15,7 +15,7 @@ export default function IncidentCard({ incident }: { incident: IncidentSummary }
       <Link to={`/incidents/${incident.id}`} className="block p-5">
         <div className="flex flex-wrap items-center gap-2.5">
           <Severity level={incident.severity} />
-          <StatusPill value={incident.status} />
+          <Status value={incident.status} />
           <span className="ml-auto text-[12px] text-ink-3 tnum">
             started {relativeTime(incident.onset_at)} ago
           </span>

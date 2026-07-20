@@ -15,7 +15,7 @@ import {
   Section,
   Severity,
   Skeleton,
-  StatusPill,
+  Status,
 } from "../components/ui";
 import EvidenceGraph from "../components/incident/EvidenceGraph";
 import ReplayChart from "../components/incident/ReplayChart";
@@ -97,7 +97,7 @@ export default function IncidentDetail() {
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Severity level={incident.severity} />
-              <StatusPill value={incident.status} />
+              <Status value={incident.status} />
               <span className="text-[12px] text-ink-3 tnum">
                 onset {shortTime(incident.onset_at)}
               </span>

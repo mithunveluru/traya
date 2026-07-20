@@ -257,7 +257,9 @@ export default function ReplayChart({ replay }: { replay: ReplayData }) {
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Legend doubles as series isolation — a line swatch and a label, the
+          way a plotting library labels its own series. */}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1">
         {replay.series.map((series, i) => {
           const key = `${series.service}|${series.name}`;
           const off = hidden.has(key);
@@ -265,18 +267,26 @@ export default function ReplayChart({ replay }: { replay: ReplayData }) {
             <button
               key={key}
               onClick={() => toggle(key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] transition-all ${
-                off
-                  ? "border-hairline bg-surface text-ink-3"
-                  : "border-hairline-strong bg-surface text-ink-2 shadow-[var(--shadow-raise)]"
-              }`}
               aria-pressed={!off}
+              className={`group inline-flex items-center gap-2 text-[12.5px] transition-opacity ${
+                off ? "opacity-40 hover:opacity-70" : "opacity-100"
+              }`}
             >
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ background: off ? color.ink3 : SERIES[i % SERIES.length] }}
-              />
-              {series.service} · {series.name}
+              <svg width="16" height="8" aria-hidden>
+                <line
+                  x1="0"
+                  y1="4"
+                  x2="16"
+                  y2="4"
+                  stroke={off ? color.ink3 : SERIES[i % SERIES.length]}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray={off ? "3 3" : undefined}
+                />
+              </svg>
+              <span className={off ? "text-ink-3 line-through" : "text-ink-2 group-hover:text-ink"}>
+                {series.service} · {series.name}
+              </span>
             </button>
           );
         })}

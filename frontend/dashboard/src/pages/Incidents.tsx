@@ -12,7 +12,7 @@ import {
   SearchField,
   Segmented,
   Severity,
-  StatusPill,
+  Status,
   Table,
   TableSkeleton,
   Td,
@@ -185,7 +185,7 @@ export default function Incidents() {
                         {incident.title}
                       </div>
                       <div className="mt-0.5">
-                        <StatusPill value={incident.status} />
+                        <Status value={incident.status} />
                       </div>
                     </Td>
                     <Td>
