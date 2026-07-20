@@ -40,17 +40,44 @@ Six steps, none of which touch Traya's code:
 ### Hard-won principles (learned building FluxLimit, now general)
 
 - **Only mark the *faulting* service's spans `ERROR`.** A 429 is the expected
-  rate-limit response, not a server fault; marking the caller's spans errored
-  makes the *symptom service* look like the cause and — because a same-service
-  candidate gets the maximal topological score (0 hops) — out-ranks the true
-  downstream source. Error-status belongs on the hop that actually failed.
-- **Don't emit a co-symptom that competes with the cause.** A throughput
-  metric that drops during the storm is an *effect*, and as a same-service
-  anomaly it out-ranks the provider. Emit the symptom (denial rate) and let the
-  cause come from the traced hop; skip derived co-symptoms.
+  rate-limit response, not a server fault; error status belongs on the hop that
+  actually failed. This is semantic accuracy, not scoring management.
+- **Emit every signal you have — including co-symptoms.** A throughput metric
+  that collapses during an outage is an *effect*, and Traya now ranks it below
+  the dependency that failed (see the scoring note below). Integrations do not
+  withhold data to get a correct answer.
 - **Keep the fault on a store isolated from Traya's own.** FluxLimit runs
   against a dedicated Redis on `:6380`; slowing it never perturbs Traya's
   detector windows on `:6379`.
+
+### The scoring fix this integration forced
+
+Building FluxLimit exposed a real defect in `CandidateScorer`: the two
+structural terms **double-counted proximity**. `topological` scored
+distance-from-symptom (the victim's own service scored 1.0 at zero hops, a
+provider only 0.5) and `directionality` then scored causal direction again.
+Net effect: a knock-on anomaly on the victim out-scored the dependency that
+actually broke by ~0.085 — so the only way to get a correct RCA was to delete
+signals from the integration, which is not an integration at all.
+
+The terms are now separated by concern:
+
+- **topological** = blast-path *membership* — flat across the dependency
+  closure, penalised outside it. It answers "could this carry the failure?".
+- **directionality** = causal direction — a failing **provider** and a
+  **change on the victim itself** both score 1.0 (a deploy is the commonest
+  self-inflicted outage), another **anomaly on the victim** scores 0.35 (a
+  co-symptom), and a **consumer** scores 0.15 (a co-victim).
+
+Measured on the live scenario with the co-symptom restored:
+
+| candidate | score |
+| --- | --- |
+| `567 error spans in redis 'EVAL'` (provider — the real cause) | **0.848** |
+| `fluxlimit.requests z=-100` (throughput collapse on the victim) | 0.779 |
+
+Pinned by `CandidateScorerTest.providerFailureOutranksCoSymptomOnTheVictimService`
+and guarded by the golden-incident test, whose ranking is unchanged.
 
 ---
 
@@ -77,9 +104,19 @@ the 100 ms timeout → fail-closed → 429 storm.
 - Top hypothesis: **`579 error spans in redis 'EVAL'` — confidence High (0.8)** → Redis is the **source**.
 - Negative evidence: `process.cpu.utilization normal (z=-1.4) on fluxlimit — not resource-bound`.
 
-**Traya change required:** one general detection rule (`overload`, on
-`*rate_limited*`) — a legitimate high-precision signal class, not
-scenario-specific tuning.
+**Traya changes required:** one general detection rule (`overload`, on
+`*rate_limited*`), and the scoring correction described above — both general
+fixes, neither scenario-specific tuning.
+
+**Repeatability:** the script calls `reset_scenario_state fluxlimit redis`
+before it starts, clearing this tenant's incidents, its own services'
+telemetry, and their detector windows. Without that, a second run inside the
+~16-minute correlation window inherits the first run's spans and can reach a
+wrong conclusion. Scoped to the scenario's own services — never a blanket wipe.
+
+**Automation:** `.github/workflows/integration.yml` runs this weekly and on
+demand. Set the repository variable `FLUXLIMIT_REPO` to point at a FluxLimit
+checkout; without it the job reports a skip rather than passing on nothing.
 
 ---
 

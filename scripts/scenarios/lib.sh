@@ -18,6 +18,40 @@ fail() {
   exit 1
 }
 
+# Clears the state a previous run of THIS scenario would leave behind.
+# Correlation looks back ~16 minutes, so without this a second run inside that
+# window inherits the first run's spans and can reach a wrong conclusion.
+# Scoped to the tenant and the scenario's own services — never a blanket wipe.
+# Args: the service names the scenario emits telemetry for.
+reset_scenario_state() {
+  local services=("$@") list
+  list=$(printf "'%s'," "${services[@]}")
+  list="${list%,}"
+
+  docker exec traya-postgres-1 psql -q -U traya -d traya \
+    -c "DELETE FROM rca_feedback WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
+    -c "DELETE FROM evidence WHERE analysis_id IN (SELECT a.id FROM analysis_results a JOIN incidents i ON i.id=a.incident_id WHERE i.tenant_id='$TENANT')" \
+    -c "DELETE FROM analysis_results WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
+    -c "DELETE FROM incident_events WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
+    -c "DELETE FROM incident_services WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
+    -c "DELETE FROM incidents WHERE tenant_id='$TENANT'" >/dev/null 2>&1 || true
+
+  # telemetry from the previous run, which would otherwise sit inside the
+  # correlation window and be mistaken for evidence of this one
+  docker exec traya-clickhouse-1 clickhouse-client --user traya --password traya --database traya \
+    -q "DELETE FROM spans WHERE tenant_id='$TENANT' AND service_name IN ($list)" >/dev/null 2>&1 || true
+  docker exec traya-clickhouse-1 clickhouse-client --user traya --password traya --database traya \
+    -q "DELETE FROM metrics WHERE tenant_id='$TENANT' AND service_name IN ($list)" >/dev/null 2>&1 || true
+
+  # detector baselines are derived state; stale windows would skew the z-scores
+  for service in "${services[@]}"; do
+    docker exec traya-redis-1 sh -c \
+      "redis-cli --scan --pattern 'win:$TENANT:$service:*' | xargs -r redis-cli DEL" >/dev/null 2>&1 || true
+  done
+
+  log "cleared prior state for ${services[*]}"
+}
+
 require_traya_up() {
   curl -sf "$GATEWAY/ready" >/dev/null 2>&1 || fail "gateway not ready at $GATEWAY — start it and 'make up'"
   curl -sf "$INTELLIGENCE/ready" >/dev/null 2>&1 || fail "intelligence not ready at $INTELLIGENCE"

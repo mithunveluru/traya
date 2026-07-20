@@ -19,6 +19,8 @@ cleanup() {
 trap cleanup EXIT
 
 require_traya_up
+# idempotent: a second run inside the correlation window must not inherit the first
+reset_scenario_state fluxlimit redis
 
 log "starting a dedicated Redis for FluxLimit on :6380 (isolated from Traya's)"
 docker rm -f "$DEMO_REDIS" >/dev/null 2>&1 || true

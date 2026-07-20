@@ -19,6 +19,10 @@ public final class CandidateScorer {
     private static final double AFTER_ONSET_SCORE = 0.1;
     private static final double STRENGTH_SATURATION_Z = 8.0;
     private static final double CHANGE_NEUTRAL_STRENGTH = 0.5;
+    /** Outside the dependency closure: possible, but unsupported by topology. */
+    private static final double OUTSIDE_CLOSURE = 0.35;
+    /** Another anomaly on the victim itself — usually an effect, not the cause. */
+    private static final double SAME_SERVICE_CO_SYMPTOM = 0.35;
 
     private final ScoringWeights weights;
 
@@ -59,8 +63,21 @@ public final class CandidateScorer {
         return -before <= settleMillis ? AFTER_ONSET_SCORE : 0.0;
     }
 
+    /**
+     * Blast-path membership, not distance from the symptom. Anything inside the
+     * dependency closure could carry this failure; anything outside it is a
+     * coincidence until proven otherwise.
+     *
+     * <p>Deliberately flat across the closure: grading by hop count would hand
+     * the symptom's own service the maximum score and let a co-symptom outrank
+     * the upstream cause — the direction of causality is {@link #directionality}'s
+     * job, and scoring it twice buried real root causes.
+     */
     double topological(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
-        return 1.0 / (1 + hops(symptom, candidate, providers, consumers));
+        boolean inClosure = candidate.service().equals(symptom.service())
+                || providers.contains(candidate.service())
+                || consumers.contains(candidate.service());
+        return inClosure ? 1.0 : OUTSIDE_CLOSURE;
     }
 
     double strength(Candidate candidate) {
@@ -72,29 +89,30 @@ public final class CandidateScorer {
     }
 
     /**
-     * A failing provider is a plausible source of its consumer's symptom
-     * (ARCHITECTURE §1.3: payment breaks, checkout suffers); a consumer's
-     * anomaly is almost always a co-victim, not a cause.
+     * Can this candidate explain the symptom? Failures flow provider →
+     * consumer (ARCHITECTURE §1.3: payment breaks, checkout suffers), so:
+     *
+     * <ul>
+     *   <li>a failing <b>provider</b> is the textbook source;
+     *   <li>a <b>change</b> on the symptom's own service is equally a first-class
+     *       cause — a deploy is the most common self-inflicted outage;
+     *   <li>another <b>anomaly</b> on the symptom's own service is usually a second
+     *       face of the same failure — a co-symptom, not its cause;
+     *   <li>a <b>consumer</b>'s anomaly is almost always a co-victim.
+     * </ul>
      */
     double directionality(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
         if (candidate.service().equals(symptom.service())) {
-            return 0.8;
+            boolean isChange = candidate.type() == Candidate.Type.CHANGE || candidate.type() == Candidate.Type.INFRA;
+            return isChange ? 1.0 : SAME_SERVICE_CO_SYMPTOM;
         }
         if (providers.contains(candidate.service())) {
             return 1.0;
         }
         if (consumers.contains(candidate.service())) {
-            return 0.2;
+            return 0.15;
         }
         return 0.4;
-    }
-
-    private int hops(Symptom symptom, Candidate candidate, Set<String> providers, Set<String> consumers) {
-        if (candidate.service().equals(symptom.service())) {
-            return 0;
-        }
-        // 2-hop closure: known neighbors count as one topological step, strangers as three
-        return providers.contains(candidate.service()) || consumers.contains(candidate.service()) ? 1 : 3;
     }
 
     private List<Evidence> evidence(Candidate candidate, Symptom symptom, double temporal) {

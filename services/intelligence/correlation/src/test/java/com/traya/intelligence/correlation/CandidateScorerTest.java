@@ -6,6 +6,7 @@ import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
 import com.traya.intelligence.dependency.InMemoryDependencyGraph;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class CandidateScorerTest {
@@ -64,6 +65,41 @@ class CandidateScorerTest {
         // identical except direction: the dependency wins over the caller
         assertThat(ranked.get(0).candidate().service()).isEqualTo("db:postgres");
         assertThat(ranked.get(0).score()).isGreaterThan(ranked.get(1).score());
+    }
+
+    /**
+     * The regression that motivated the scoring split: an integration must not
+     * have to hide its own signals to get a correct answer. A knock-on anomaly
+     * on the victim service has to lose to the provider that actually failed,
+     * even when both are equally strong and equally timed.
+     */
+    @Test
+    void providerFailureOutranksCoSymptomOnTheVictimService() {
+        Symptom paymentSymptom = new Symptom("t1", "payment", "requests.denied", ONSET);
+        List<ScoredCandidate> ranked = new CandidateScorer(ScoringWeights.DEFAULT)
+                .score(
+                        paymentSymptom,
+                        List.of(
+                                // a second metric on the victim itself — an effect of the outage
+                                metric("payment", ONSET - 60_000, 6),
+                                // the dependency that actually broke
+                                metric("db:postgres", ONSET - 60_000, 6)),
+                        graph(),
+                        SETTLE);
+        assertThat(ranked.get(0).candidate().service()).isEqualTo("db:postgres");
+        assertThat(ranked.get(0).score()).isGreaterThan(ranked.get(1).score());
+    }
+
+    /** But a deploy on the victim itself stays a first-class suspect. */
+    @Test
+    void changeOnTheVictimServiceRemainsAStrongCandidate() {
+        Symptom paymentSymptom = new Symptom("t1", "payment", "requests.denied", ONSET);
+        CandidateScorer scorer = new CandidateScorer(ScoringWeights.DEFAULT);
+        Candidate deploy = new Candidate(Candidate.Type.CHANGE, "payment", "deploy v9", ONSET - 30_000, 0, "e");
+        Candidate coSymptom = metric("payment", ONSET - 30_000, 6);
+        assertThat(scorer.directionality(paymentSymptom, deploy, Set.of("db:postgres"), Set.of("checkout")))
+                .isGreaterThan(
+                        scorer.directionality(paymentSymptom, coSymptom, Set.of("db:postgres"), Set.of("checkout")));
     }
 
     @Test
