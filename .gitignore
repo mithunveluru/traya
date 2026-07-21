@@ -5,6 +5,10 @@ build/
 # Node
 node_modules/
 dist/
+*.tsbuildinfo
+
+# Test caches
+.jqwik-database
 
 # Environment
 .env
