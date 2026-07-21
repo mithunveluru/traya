@@ -9,7 +9,7 @@ if echo "$subject" | grep -q '[.:;,!?]'; then
   echo "commit-msg: no punctuation in the subject" >&2
   exit 1
 fi
-if grep -qi 'claude' "$1"; then
-  echo "commit-msg: no ai attribution in commit messages" >&2
+if grep -qiE '^(co-authored-by|generated-by):' "$1"; then
+  echo "commit-msg: no attribution trailers in commit messages" >&2
   exit 1
 fi
