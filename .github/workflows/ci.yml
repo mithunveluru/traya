@@ -29,6 +29,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm --filter @traya/dashboard test
+      - run: pnpm --filter @traya/dashboard build
 
   images:
     runs-on: ubuntu-latest
