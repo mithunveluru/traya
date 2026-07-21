@@ -28,6 +28,7 @@ class DetectionLoop {
     private static final long RECENT_WINDOW_MILLIS = 90_000;
     private static final long LOOKBACK_MILLIS = 15 * 60_000;
     private static final long STATE_TTL_MILLIS = 2 * 60 * 60_000;
+    private static final int MAX_PENDING = 1_000;
 
     private record PendingBreach(String tenantId, String service, String metric, double z, long onset, String reason) {}
 
@@ -108,6 +109,11 @@ class DetectionLoop {
                     breach.tenantId(), breach.service(), breach.metric(), breach.z(), breach.onset(), breach.reason());
         } catch (RuntimeException e) {
             failures.increment();
+            if (pending.size() >= MAX_PENDING) {
+                // bounded during prolonged outages, oldest breaches drop first
+                pending.remove(0);
+                log.error("pending breach queue full, dropping oldest");
+            }
             log.error("incident persistence failed, will retry: {}", e.toString());
             pending.add(breach);
         }
