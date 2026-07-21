@@ -1,0 +1,34 @@
+groups:
+  - name: traya
+    rules:
+      - alert: TrayaServiceDown
+        expr: up{job="traya-services"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is not being scraped"
+
+      - alert: TrayaDlqRecords
+        expr: rate(traya_processor_records_dlq_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: poison records are landing in the dlq
+
+      - alert: TrayaDetectionPersistenceFailing
+        expr: rate(traya_detection_failures_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: breaches are failing to persist and retrying
+
+      - alert: TrayaSustainedLoadShedding
+        expr: rate(traya_gateway_signals_shed_total[5m]) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: gateway shedding signals for a sustained period
