@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="Traya" width="120" />
+<img src="docs/images/logo.png" alt="Traya" width="220" />
 
 # Traya
 
