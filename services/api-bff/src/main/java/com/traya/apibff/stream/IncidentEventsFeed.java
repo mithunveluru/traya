@@ -18,6 +18,8 @@ import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -27,7 +29,7 @@ import org.springframework.stereotype.Component;
  * source of truth a reconnecting client re-queries.
  */
 @Component
-class IncidentEventsFeed implements SmartLifecycle, Runnable {
+class IncidentEventsFeed implements SmartLifecycle, Runnable, HealthIndicator {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentEventsFeed.class);
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -103,7 +105,16 @@ class IncidentEventsFeed implements SmartLifecycle, Runnable {
     @Override
     public void start() {
         running = true;
+        thread.setUncaughtExceptionHandler((t, e) -> log.error("consumer thread {} died", t.getName(), e));
         thread.start();
+    }
+
+    /** A dead feed means dashboards stop receiving live incidents; readiness must reflect that. */
+    @Override
+    public Health health() {
+        return running && !thread.isAlive()
+                ? Health.down().withDetail("thread", thread.getName()).build()
+                : Health.up().build();
     }
 
     @Override

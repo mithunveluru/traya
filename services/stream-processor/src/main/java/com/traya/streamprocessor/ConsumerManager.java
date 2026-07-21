@@ -10,13 +10,19 @@ import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /** Starts one consumer loop per telemetry topic; KafkaConsumer is single-threaded by contract. */
 @Component
-class ConsumerManager implements SmartLifecycle {
+class ConsumerManager implements SmartLifecycle, HealthIndicator {
+
+    private static final Logger log = LoggerFactory.getLogger(ConsumerManager.class);
 
     private final String bootstrapServers;
     private final String schemaRegistryUrl;
@@ -75,10 +81,25 @@ class ConsumerManager implements SmartLifecycle {
                     new TelemetryConsumerLoop(topic, consumer, deserializer, writer, windows, dlq, meterRegistry);
             loops.add(loop);
             Thread thread = new Thread(loop, "consumer-" + topic);
+            thread.setUncaughtExceptionHandler((t, e) -> log.error("consumer thread {} died", t.getName(), e));
             threads.add(thread);
             thread.start();
         }
         running = true;
+    }
+
+    /** A dead consumer thread means telemetry writes silently stopped; readiness must reflect that. */
+    @Override
+    public Health health() {
+        if (!running) {
+            return Health.up().build();
+        }
+        for (Thread thread : threads) {
+            if (!thread.isAlive()) {
+                return Health.down().withDetail("thread", thread.getName()).build();
+            }
+        }
+        return Health.up().build();
     }
 
     @Override

@@ -2,13 +2,16 @@ package com.traya.apibff;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.traya.security.TokenMint;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.ResponseEntity;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "traya.auth.secret=" + TokenMint.TEST_SECRET)
 class HealthEndpointTest {
 
     @Autowired

@@ -18,6 +18,8 @@ import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +30,7 @@ import org.springframework.stereotype.Component;
  * span-time-driven decay makes the result deterministic.
  */
 @Component
-class TraceStreamConsumer implements SmartLifecycle, Runnable {
+class TraceStreamConsumer implements SmartLifecycle, Runnable, HealthIndicator {
 
     private static final Logger log = LoggerFactory.getLogger(TraceStreamConsumer.class);
     private static final long MAINTENANCE_INTERVAL_MILLIS = 5_000;
@@ -132,8 +134,16 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable {
     @Override
     public void start() {
         running = true;
+        thread.setUncaughtExceptionHandler((t, e) -> log.error("consumer thread {} died", t.getName(), e));
         thread.start();
         log.info("dependency trace consumer started");
+    }
+
+    @Override
+    public Health health() {
+        return running && !thread.isAlive()
+                ? Health.down().withDetail("thread", thread.getName()).build()
+                : Health.up().build();
     }
 
     @Override

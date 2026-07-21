@@ -20,6 +20,8 @@ import org.apache.kafka.common.errors.WakeupException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -30,7 +32,7 @@ import org.springframework.stereotype.Component;
  * unique idempotency key makes redelivery a no-op.
  */
 @Component
-class ChangeEventsConsumer implements SmartLifecycle, Runnable {
+class ChangeEventsConsumer implements SmartLifecycle, Runnable, HealthIndicator {
 
     private static final Logger log = LoggerFactory.getLogger(ChangeEventsConsumer.class);
     private static final long MAX_BACKOFF_MILLIS = 30_000;
@@ -123,24 +125,33 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable {
             log.warn("unreadable change event at {}[{}]@{}", record.topic(), record.partition(), record.offset());
             return;
         }
-        String tenantId = event.getTenantId().toString();
-        String serviceId =
-                registry.ensureService(tenantId, event.getServiceName().toString());
-        String idempotencyKey = event.getIdempotencyKey().toString();
-        int inserted = jdbc.update(
-                "INSERT INTO events (id, tenant_id, service_id, event_type, version, payload, occurred_at,"
-                        + " idempotency_key) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)"
-                        + " ON CONFLICT (idempotency_key) DO NOTHING",
-                ChangeEvents.idFor(idempotencyKey),
-                tenantId,
-                serviceId,
-                event.getEventType().name().toLowerCase(Locale.ROOT),
-                event.getVersion() == null ? null : event.getVersion().toString(),
-                payloadJson(event),
-                new Timestamp(event.getOccurredAtEpochMillis()),
-                idempotencyKey);
-        if (inserted > 0) {
-            stored.increment();
+        try {
+            String tenantId = event.getTenantId().toString();
+            String serviceId =
+                    registry.ensureService(tenantId, event.getServiceName().toString());
+            String idempotencyKey = event.getIdempotencyKey().toString();
+            int inserted = jdbc.update(
+                    "INSERT INTO events (id, tenant_id, service_id, event_type, version, payload, occurred_at,"
+                            + " idempotency_key) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)"
+                            + " ON CONFLICT (idempotency_key) DO NOTHING",
+                    ChangeEvents.idFor(idempotencyKey),
+                    tenantId,
+                    serviceId,
+                    event.getEventType().name().toLowerCase(Locale.ROOT),
+                    event.getVersion() == null ? null : event.getVersion().toString(),
+                    payloadJson(event),
+                    new Timestamp(event.getOccurredAtEpochMillis()),
+                    idempotencyKey);
+            if (inserted > 0) {
+                stored.increment();
+            }
+        } catch (org.springframework.dao.DataAccessException storeFailure) {
+            // transient: propagate so the batch replays
+            throw storeFailure;
+        } catch (RuntimeException bad) {
+            // malformed event must not stall the change log
+            skipped.increment();
+            log.error("change event store failed, skipping offset {}", record.offset(), bad);
         }
     }
 
@@ -169,7 +180,15 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable {
     @Override
     public void start() {
         running = true;
+        thread.setUncaughtExceptionHandler((t, e) -> log.error("consumer thread {} died", t.getName(), e));
         thread.start();
+    }
+
+    @Override
+    public Health health() {
+        return running && !thread.isAlive()
+                ? Health.down().withDetail("thread", thread.getName()).build()
+                : Health.up().build();
     }
 
     @Override

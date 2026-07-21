@@ -25,6 +25,9 @@ traya:
     url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/traya}
     username: ${CLICKHOUSE_USER:traya}
     password: ${CLICKHOUSE_PASSWORD:traya}
+  auth:
+    # same issuer as api-bff, which forwards the caller's token on every hop
+    secret: ${TRAYA_AUTH_SECRET}
 
 logging:
   structured:
@@ -46,7 +49,7 @@ management:
           include: livenessState
           additional-path: server:/health
         readiness:
-          include: readinessState,db,redis
+          include: readinessState,db,redis,incidentAnalyzer,changeEventsConsumer,traceStreamConsumer
           additional-path: server:/ready
   metrics:
     tags:
