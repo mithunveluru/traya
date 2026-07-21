@@ -159,11 +159,11 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 
 **Responsibilities:** the durable, replayable backbone and the system's in-flight source of truth. Every derived store is a materialized view rebuildable by replaying topics.
 
-- **Topics:** `metrics.events`, `logs.events`, `traces.events`, `change.events`, `incidents.events`, `pulse.dlq.*`.
+- **Topics:** `metrics.events`, `logs.events`, `traces.events`, `change.events`, `incidents.events`, `traya.dlq.*`.
 - **Partition strategy:** traces keyed by `trace_id` (one trace = one partition, ordered — no cross-partition shuffle to assemble); metrics keyed by `tenant:service:metric`; logs/events by `tenant:service`. Never key by unbounded cardinality (avoids partition skew).
 - **Ordering guarantees:** per-key ordering within a partition (sufficient — we need per-series and per-trace order, not global order).
 - **Retries:** producer retries with idempotent-producer semantics; consumer retries with exponential backoff + jitter.
-- **Dead-letter handling:** un-parseable/poison records → `pulse.dlq.*` with the error, alerted on, never blocking the stream. Retention: raw signals 3–7d, change events 30d (precious), incidents 90d, DLQ 14d.
+- **Dead-letter handling:** un-parseable/poison records → `traya.dlq.*` with the error, alerted on, never blocking the stream. Retention: raw signals 3–7d, change events 30d (precious), incidents 90d, DLQ 14d.
 
 ### 3.3 Correlation Engine (intelligence module)
 
@@ -241,7 +241,7 @@ Format: **choice → alternatives → tradeoff accepted.** These are settled; ch
 A **monorepo** — services share schemas, the `telemetry-model` library, and CI; polyrepo would desync the contracts.
 
 ```
-pulse/
+traya/
 ├── libs/
 │   ├── telemetry-model/        # canonical Signal types, idempotency keys (the spine)
 │   ├── schema/                 # Avro/protobuf topic schemas + registry client
@@ -397,7 +397,7 @@ Traya watches other systems fail; it must not fail the ways it diagnoses.
 | **Missing / late telemetry** | Correlation scores on present evidence, doesn't drop candidates; late data past a window triggers **incremental re-analysis**, versioned via `analysis_results.engine_version`. |
 | **Kafka failure** | Gateway buffers to bounded local disk + backpressures; prolonged outage → 503 to collector (which retries/buffers). Nothing acked-then-lost. |
 | **Database failure** | Consumers pause (offsets uncommitted) → **replay on recovery**, no loss. Query path degrades to cached/last-known health. |
-| **Partial outage / poison message** | Per-consumer **circuit breakers** (Resilience4j); malformed records → `pulse.dlq.*` with error, alerted, never blocking the stream. |
+| **Partial outage / poison message** | Per-consumer **circuit breakers** (Resilience4j); malformed records → `traya.dlq.*` with error, alerted, never blocking the stream. |
 | **Intelligence tier down** | Ingest + query keep working; incidents queue as Kafka events, analyzed on recovery — delayed RCA, not lost. |
 
 **Cross-cutting:** retries with exponential backoff + jitter, dead-letter queues, idempotent consumers, circuit breakers on every cross-store call, **bounded queues everywhere** (backpressure never becomes OOM), and **meta-observability** — Traya exports its own health to a *separate* monitor so "Traya is down" is itself detectable.
