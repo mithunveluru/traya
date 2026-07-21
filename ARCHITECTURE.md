@@ -1,32 +1,32 @@
-# Pulse — Architecture
+# Traya — Architecture
 
 **Intelligent Observability & Incident Intelligence Platform**
 
-Status: `Approved — source of truth` · Owner: Platform/Observability · Audience: engineers, contributors, Claude Code agents
+Status: `Approved — source of truth` · Owner: Platform/Observability · Audience: engineers, contributors
 
-> This document is the finalized architecture. It records **decisions already made**, not options to revisit. Changes go through an ADR (Appendix A) and a PR against this file. `PLAN.md` is the executable roadmap derived from this document.
+> This document is the finalized architecture. It records **decisions already made**, not options to revisit. Changes go through an ADR (Appendix A) and a PR against this file.
 
 ---
 
 ## 1. System Overview
 
-### 1.1 What Pulse is
+### 1.1 What Traya is
 
-Pulse is a generic, production-inspired observability platform that ingests telemetry (metrics, logs, traces, and change events) from any instrumented service, correlates those signals, automatically detects incidents, reconstructs the failure timeline, and produces **explainable, evidence-backed root-cause hypotheses** with a confidence score.
+Traya is a generic, production-inspired observability platform that ingests telemetry (metrics, logs, traces, and change events) from any instrumented service, correlates those signals, automatically detects incidents, reconstructs the failure timeline, and produces **explainable, evidence-backed root-cause hypotheses** with a confidence score.
 
-FluxLimit, FlowSight, and ClearClause are its first telemetry sources — but they are **examples**, not couplings. Any service that speaks OpenTelemetry integrates the same way. Pulse never contains project-specific logic.
+FluxLimit, FlowSight, and ClearClause are its first telemetry sources — but they are **examples**, not couplings. Any service that speaks OpenTelemetry integrates the same way. Traya never contains project-specific logic.
 
 ### 1.2 The problem it solves
 
 Distributed systems are not short on data — they are short on **answers**. When something degrades, an on-call engineer must manually answer six questions under pressure: *what failed, when did it start, what changed, which service is the source, what's the evidence, how confident am I?* Every existing stack (Prometheus, Grafana, Loki, Tempo, Jaeger) can *show* the data to answer these; **none of them answer the questions**. They render; the human correlates.
 
-Pulse mechanizes that correlation for the common cases. The scarce resource it optimizes is **engineer time-to-understanding**, not data volume.
+Traya mechanizes that correlation for the common cases. The scarce resource it optimizes is **engineer time-to-understanding**, not data volume.
 
 ### 1.3 Why simple monitoring dashboards are insufficient
 
 A dashboard is **pull**: a human forms a hypothesis by choosing a panel. It shows *that* a metric moved, never *why*, never *which service is the source vs. a victim*, and never *what changed just before*. It requires the engineer to already suspect the answer to find it.
 
-| Traditional monitoring says | Pulse says |
+| Traditional monitoring says | Traya says |
 |---|---|
 | "checkout latency is high" | "checkout latency is high **because** payment-service v2.3.1 (deployed 10:00) exhausted its DB connection pool; checkout is a **victim**, payment is the **source**; evidence: pool-pending z=+7, DB latency z=+5, errors localized to the payment→db span; CPU normal (rules out saturation); **confidence: high (0.92)**." |
 
@@ -39,7 +39,7 @@ A dashboard is **pull**: a human forms a hypothesis by choosing a panel. It show
 - **Automatic incident detection** — rules + robust statistics (no ML in the critical path).
 - **Explainable RCA** — every conclusion ships an evidence chain and an honest confidence score.
 - **Timeline reconstruction & replay** — the true onset (change-point), not the alert time, with a scrubbable multi-signal replay.
-- **Graceful degradation** — losing the intelligence tier degrades Pulse to plain (still-working) monitoring.
+- **Graceful degradation** — losing the intelligence tier degrades Traya to plain (still-working) monitoring.
 
 ---
 
@@ -137,7 +137,7 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 
 | Interaction | Pattern | Why |
 |---|---|---|
-| Source → Pulse | async (OTLP → Kafka) | sources must never block on Pulse |
+| Source → Traya | async (OTLP → Kafka) | sources must never block on Traya |
 | Gateway → processing | async (Kafka) | decouple ingest spikes from write throughput; replay on failure |
 | Detection → correlation | async (event) | RCA is expensive and bursty; must not stall detection |
 | Correlation → stores | sync reads, sync Postgres writes | analysis is transactional; needs read-your-writes on the Incident |
@@ -149,7 +149,7 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 
 ### 3.1 Telemetry Gateway
 
-**Responsibilities:** telemetry ingestion (OTLP/gRPC + HTTP), authentication (per-tenant), schema validation, normalization to Pulse's canonical `Signal` model, deterministic idempotency-key assignment, and publishing to Kafka.
+**Responsibilities:** telemetry ingestion (OTLP/gRPC + HTTP), authentication (per-tenant), schema validation, normalization to Traya's canonical `Signal` model, deterministic idempotency-key assignment, and publishing to Kafka.
 
 - **Inputs:** metrics, logs, traces (OTLP); change events via `POST /api/v1/events`; Prometheus remote-write (legacy adapter).
 - **Outputs:** normalized, tenant-tagged, schema'd telemetry events on Kafka topics.
@@ -224,7 +224,7 @@ Format: **choice → alternatives → tradeoff accepted.** These are settled; ch
 
 - **OpenTelemetry — non-negotiable.** One vendor-neutral wire format (OTLP) for all three signals **with context propagation** (trace/span IDs) — the thing that makes cross-signal correlation possible. *Alt:* vendor agents (lock-in), Micrometer-only (metrics only).
 - **ClickHouse — primary telemetry store** (metrics/logs/traces/events in one engine). Columnar, fast on time-window analytical scans over high-cardinality data, cheap compression; correlation becomes one query domain. *Alt:* TimescaleDB (easier, weaker at high-cardinality analytics — the low-ops fallback), Elasticsearch (great logs, costly, poor metrics). *Tradeoff:* not transactional (append-only, `ReplacingMergeTree` dedup) — fine for telemetry.
-- **Prometheus / Grafana / Loki / Tempo — meta-observability + adapters, not primary stores.** Prometheus + Grafana monitor **Pulse itself** (separate path — you can't rely on a down system to report itself down). Prometheus remote-write is accepted as a legacy *input* adapter. Loki/Tempo are optional; we deliberately keep **one** analytical store so correlation isn't fragmented across three query engines.
+- **Prometheus / Grafana / Loki / Tempo — meta-observability + adapters, not primary stores.** Prometheus + Grafana monitor **Traya itself** (separate path — you can't rely on a down system to report itself down). Prometheus remote-write is accepted as a legacy *input* adapter. Loki/Tempo are optional; we deliberately keep **one** analytical store so correlation isn't fragmented across three query engines.
 
 ### Frontend
 
@@ -264,7 +264,7 @@ pulse/
 │   ├── kubernetes/             # Helm charts: Deployments, StatefulSets, HPA, Ingress
 │   └── terraform/              # cloud substrate: managed K8s, object store, DNS, secrets
 ├── contracts/                  # OpenAPI + consumer-driven contract tests (Pact)
-└── docs/                       # ARCHITECTURE.md (this), PLAN.md, ADRs, runbooks
+└── docs/                       # ARCHITECTURE.md (this), ADRs, runbooks
 ```
 
 **Module responsibilities.** `telemetry-model` is the spine — every service depends on it, so a schema change is one PR, one blast radius. `intelligence/*` are Gradle sub-modules with **interfaces at their boundaries** (`DependencyGraph`, `CorrelationEngine`, `RootCauseRanker`) — wired in-process today, each interface a future service boundary. **Why the intelligence tier is one deployable:** correlation/RCA/dependency are chatty and share a rich in-memory world-model; incident *volume* is low (tens/day), it's *analysis depth* that's expensive, and depth scales vertically. Splitting on day one trades method calls for RPCs and distributed transactions for zero scaling benefit. **Documented split-point:** extract `dependency` or `rca` when the graph outgrows one process's memory or RCA needs a GPU/ML runtime the rest doesn't.
@@ -388,7 +388,7 @@ Avro + Schema Registry, **backward-compatible additive-only** evolution. Breakin
 
 ## 8. Reliability Architecture
 
-Pulse watches other systems fail; it must not fail the ways it diagnoses.
+Traya watches other systems fail; it must not fail the ways it diagnoses.
 
 | Failure mode | Handling |
 |---|---|
@@ -400,7 +400,7 @@ Pulse watches other systems fail; it must not fail the ways it diagnoses.
 | **Partial outage / poison message** | Per-consumer **circuit breakers** (Resilience4j); malformed records → `pulse.dlq.*` with error, alerted, never blocking the stream. |
 | **Intelligence tier down** | Ingest + query keep working; incidents queue as Kafka events, analyzed on recovery — delayed RCA, not lost. |
 
-**Cross-cutting:** retries with exponential backoff + jitter, dead-letter queues, idempotent consumers, circuit breakers on every cross-store call, **bounded queues everywhere** (backpressure never becomes OOM), and **meta-observability** — Pulse exports its own health to a *separate* monitor so "Pulse is down" is itself detectable.
+**Cross-cutting:** retries with exponential backoff + jitter, dead-letter queues, idempotent consumers, circuit breakers on every cross-store call, **bounded queues everywhere** (backpressure never becomes OOM), and **meta-observability** — Traya exports its own health to a *separate* monitor so "Traya is down" is itself detectable.
 
 ---
 
@@ -413,6 +413,7 @@ Pulse watches other systems fail; it must not fail the ways it diagnoses.
 - **Secrets management.** Vault / K8s secrets + external-secrets operator; never in env files in the repo.
 - **Tenant isolation.** `tenant_id` on every row, Kafka key, and query, enforced in a repository layer that injects the filter (guards a forgotten `WHERE`); Postgres row-level security as backstop; ClickHouse tenant prefix on the sort key (free). Escalation path: per-tenant topics/databases if strong isolation is contractually required.
 - **Audit.** All state-changing calls and RCA feedback audit-logged (who/what/when) — the observability platform is itself observable and accountable.
+- **Dashboard session.** The JWT is held in `localStorage` — an accepted XSS-exfiltration tradeoff for an internal dashboard with a short token lifetime. Moves to in-memory tokens with silent re-auth when an OIDC issuer exists.
 
 ---
 
