@@ -6,6 +6,8 @@ import static org.awaitility.Awaitility.await;
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
 import com.traya.schema.Topics;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import io.confluent.kafka.serializers.KafkaAvroDeserializer;
 import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
 import java.time.Duration;
@@ -58,6 +60,7 @@ class IncidentEngineIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
+        registry.add("traya.auth.secret", () -> TokenMint.TEST_SECRET);
         applyMigration();
         registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -68,13 +71,7 @@ class IncidentEngineIntegrationTest {
     }
 
     static void applyMigration() throws Exception {
-        String sql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
     @Autowired
@@ -85,6 +82,66 @@ class IncidentEngineIntegrationTest {
 
     @Autowired
     DependencyGraph graph;
+
+    @Autowired
+    IncidentService incidents;
+
+    /** An incident as a restart would leave it: firing rows in Postgres, nothing in memory. */
+    private void seedOpenIncident(String incidentId, String seriesKey, double peakZ, long lastFiredAgoMillis) {
+        jdbc.update("INSERT INTO tenants (id, name) VALUES ('tnt_sweep', 'sweep') ON CONFLICT DO NOTHING");
+        jdbc.update(
+                "INSERT INTO incidents (id, tenant_id, title, status, severity, onset_at, detected_at)"
+                        + " VALUES (?, 'tnt_sweep', 'stranded', 'open', 'high', now(), now())",
+                incidentId);
+        jdbc.update(
+                "INSERT INTO incident_series (incident_id, series_key, peak_z, firing, last_fired_at)"
+                        + " VALUES (?, ?, ?, true, ?)",
+                incidentId,
+                seriesKey,
+                peakZ,
+                new java.sql.Timestamp(System.currentTimeMillis() - lastFiredAgoMillis));
+    }
+
+    private String statusOf(String incidentId) {
+        return jdbc.queryForObject("SELECT status FROM incidents WHERE id = ?", String.class, incidentId);
+    }
+
+    // the restart case: in-memory detector state is gone, so no recovery ever arrives
+    @Test
+    void firingSeriesThatGoesSilentIsSweptAndTheIncidentResolves() {
+        seedOpenIncident("inc_stale", "tnt_sweep:svc:metric", 6.0, 10 * 60_000);
+
+        incidents.sweepStaleFiringSeries();
+
+        assertThat(statusOf("inc_stale")).isEqualTo("resolved");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM incident_events WHERE incident_id = 'inc_stale'"
+                                + " AND event_type = 'resolve'",
+                        Long.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void aStillFiringSeriesSurvivesTheSweep() {
+        seedOpenIncident("inc_live", "tnt_sweep:svc:live", 6.0, 0);
+
+        incidents.sweepStaleFiringSeries();
+
+        assertThat(statusOf("inc_live")).isEqualTo("open");
+    }
+
+    // recovery resolves without any in-process bookkeeping, and the peak outlives it
+    @Test
+    void recoveryResolvesTheIncidentAndKeepsThePeakForSeverity() {
+        seedOpenIncident("inc_recover", "tnt_sweep:svc:recovered", 9.0, 0);
+
+        incidents.handleRecovery("tnt_sweep", "svc", "recovered");
+
+        assertThat(statusOf("inc_recover")).isEqualTo("resolved");
+        assertThat(jdbc.queryForObject(
+                        "SELECT peak_z FROM incident_series WHERE incident_id = 'inc_recover'", Double.class))
+                .isEqualTo(9.0);
+    }
 
     /** Baseline plus, optionally, an ongoing spike in the last 90 seconds. */
     private void seedWindow(String service, String metric, double baseline, Double spikeValue) {
@@ -181,14 +238,16 @@ class IncidentEngineIntegrationTest {
                 KafkaAvroDeserializerConfig.SPECIFIC_AVRO_READER_CONFIG,
                 true))) {
             consumer.subscribe(List.of(Topics.INCIDENTS));
+            // other incidents share this topic, so look for ours rather than assuming it is first
+            List<com.traya.schema.avro.IncidentEvent> seen = new java.util.ArrayList<>();
             await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
-                var records = consumer.poll(Duration.ofMillis(500));
-                assertThat(records.count()).isGreaterThan(0);
-                var event = (com.traya.schema.avro.IncidentEvent)
-                        records.iterator().next().value();
-                assertThat(event.getKind().name()).isEqualTo("OPENED");
-                assertThat(event.getIncidentId().toString()).isEqualTo(incidentId);
-                assertThat(event.getDetail().toString()).contains("onset_millis");
+                consumer.poll(Duration.ofMillis(500))
+                        .forEach(record -> seen.add((com.traya.schema.avro.IncidentEvent) record.value()));
+                assertThat(seen).anySatisfy(event -> {
+                    assertThat(event.getKind().name()).isEqualTo("OPENED");
+                    assertThat(event.getIncidentId().toString()).isEqualTo(incidentId);
+                    assertThat(event.getDetail().toString()).contains("onset_millis");
+                });
             });
         }
     }

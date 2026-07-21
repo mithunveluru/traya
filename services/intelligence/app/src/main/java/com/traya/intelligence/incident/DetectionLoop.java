@@ -96,6 +96,10 @@ class DetectionLoop {
                 incidents.handleRecovery(tenantId, stat.service(), stat.metricName());
             }
         });
+        // a breach fires once, so keep sustained ones out of the staleness sweep
+        if (state.phase() == SeriesState.Phase.FIRING) {
+            incidents.touchFiring(tenantId, stat.service(), stat.metricName());
+        }
     }
 
     private void dispatch(PendingBreach breach) {

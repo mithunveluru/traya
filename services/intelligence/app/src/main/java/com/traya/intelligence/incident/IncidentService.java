@@ -8,13 +8,15 @@ import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,15 +36,19 @@ public class IncidentService {
     private final ServiceRegistry registry;
     private final DependencyGraph graph;
     private final IncidentPublisher publisher;
-    // firing series and peak magnitude per open incident; rebuilt naturally as signals re-fire
-    private final Map<String, Set<String>> firingSeries = new ConcurrentHashMap<>();
-    private final Map<String, Double> peakZ = new ConcurrentHashMap<>();
+    private final long staleFiringMillis;
 
-    IncidentService(JdbcTemplate jdbc, ServiceRegistry registry, DependencyGraph graph, IncidentPublisher publisher) {
+    IncidentService(
+            JdbcTemplate jdbc,
+            ServiceRegistry registry,
+            DependencyGraph graph,
+            IncidentPublisher publisher,
+            @Value("${traya.incident.stale-firing-ms:300000}") long staleFiringMillis) {
         this.jdbc = jdbc;
         this.registry = registry;
         this.graph = graph;
         this.publisher = publisher;
+        this.staleFiringMillis = staleFiringMillis;
     }
 
     @Transactional
@@ -68,13 +74,55 @@ public class IncidentService {
         openIncident(tenantId, service, metric, seriesKey, detail, z, onsetMillis);
     }
 
+    @Transactional
     public void handleRecovery(String tenantId, String service, String metric) {
         String seriesKey = tenantId + ":" + service + ":" + metric;
-        firingSeries.forEach((incidentId, series) -> {
-            if (series.remove(seriesKey) && series.isEmpty()) {
-                resolve(incidentId, tenantId);
+        // the row stays so its peak still counts toward severity, it just stops holding the incident open
+        jdbc.update(
+                "UPDATE incident_series SET firing = false WHERE series_key = ? AND firing"
+                        + " AND incident_id IN (SELECT id FROM incidents WHERE tenant_id = ? AND status <> 'resolved')",
+                seriesKey,
+                tenantId);
+        resolveSettledIncidents();
+    }
+
+    /**
+     * A series that simply stops reporting never emits a recovery, and the
+     * detector's own state machine is in memory too — so after a restart the
+     * only thing that can settle an incident is the age of its last breach.
+     */
+    @Scheduled(fixedDelayString = "${traya.incident.sweep-interval-ms:60000}")
+    void sweepStaleFiringSeries() {
+        try {
+            int settled = jdbc.update(
+                    "UPDATE incident_series SET firing = false WHERE firing AND last_fired_at < ?",
+                    new Timestamp(System.currentTimeMillis() - staleFiringMillis));
+            if (settled > 0) {
+                log.info("{} firing series went stale, settling their incidents", settled);
+                resolveSettledIncidents();
             }
-        });
+        } catch (RuntimeException e) {
+            // the sweep is the only thing that settles a stranded incident, a silent failure strands it again
+            log.error("stale firing sweep failed, retrying next tick", e);
+        }
+    }
+
+    /** Resolves every unresolved incident that no longer has a firing series. */
+    private void resolveSettledIncidents() {
+        List<Map<String, Object>> settled =
+                jdbc.queryForList("SELECT i.id, i.tenant_id FROM incidents i WHERE i.status <> 'resolved'"
+                        + " AND EXISTS (SELECT 1 FROM incident_series s WHERE s.incident_id = i.id)"
+                        + " AND NOT EXISTS (SELECT 1 FROM incident_series s WHERE s.incident_id = i.id AND s.firing)");
+        for (Map<String, Object> row : settled) {
+            resolve(String.valueOf(row.get("id")), String.valueOf(row.get("tenant_id")));
+        }
+    }
+
+    /** Keeps a still-firing series from ageing out of the sweep. */
+    public void touchFiring(String tenantId, String service, String metric) {
+        jdbc.update(
+                "UPDATE incident_series SET last_fired_at = now() WHERE series_key = ? AND firing",
+                tenantId + ":" + service + ":" + metric);
     }
 
     private void openIncident(
@@ -102,8 +150,7 @@ public class IncidentService {
                 "INSERT INTO incident_services (incident_id, service_id, role) VALUES (?, ?, 'victim')", id, serviceId);
         timeline(id, onsetMillis, "onset", service, "detected change point");
         timeline(id, System.currentTimeMillis(), "detect", service, detail);
-        firingSeries.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet()).add(seriesKey);
-        peakZ.put(id, Math.abs(z));
+        recordFiring(id, seriesKey, z);
         publisher.publish(
                 tenantId,
                 id,
@@ -122,10 +169,8 @@ public class IncidentService {
     private void attachSignal(
             String incidentId, String tenantId, String service, String seriesKey, String detail, double z) {
         timeline(incidentId, System.currentTimeMillis(), "signal", service, detail);
-        firingSeries
-                .computeIfAbsent(incidentId, k -> ConcurrentHashMap.newKeySet())
-                .add(seriesKey);
-        reassess(incidentId, tenantId, z);
+        recordFiring(incidentId, seriesKey, z);
+        reassess(incidentId, tenantId);
         publisher.publish(
                 tenantId, incidentId, IncidentEventKind.UPDATED, Map.of("service", service, "detail", detail));
     }
@@ -157,10 +202,8 @@ public class IncidentService {
             }
         }
         timeline(incidentId, System.currentTimeMillis(), "attach", service, detail + " [" + role + "]");
-        firingSeries
-                .computeIfAbsent(incidentId, k -> ConcurrentHashMap.newKeySet())
-                .add(seriesKey);
-        reassess(incidentId, tenantId, z);
+        recordFiring(incidentId, seriesKey, z);
+        reassess(incidentId, tenantId);
         publisher.publish(
                 tenantId,
                 incidentId,
@@ -168,8 +211,25 @@ public class IncidentService {
                 Map.of("service", service, "role", role, "detail", detail));
     }
 
-    private void reassess(String incidentId, String tenantId, double z) {
-        double peak = peakZ.merge(incidentId, Math.abs(z), Math::max);
+    /** Upserts the firing row, keeping the highest magnitude this series has reached. */
+    private void recordFiring(String incidentId, String seriesKey, double z) {
+        jdbc.update(
+                "INSERT INTO incident_series (incident_id, series_key, peak_z, firing, last_fired_at)"
+                        + " VALUES (?, ?, ?, true, now()) ON CONFLICT (incident_id, series_key)"
+                        + " DO UPDATE SET peak_z = greatest(incident_series.peak_z, EXCLUDED.peak_z),"
+                        + " firing = true, last_fired_at = now()",
+                incidentId,
+                seriesKey,
+                Math.abs(z));
+    }
+
+    private void reassess(String incidentId, String tenantId) {
+        // recovered series keep their peak: severity records how bad it got, not how bad it is
+        Double peak = jdbc.queryForObject(
+                "SELECT max(peak_z) FROM incident_series WHERE incident_id = ?", Double.class, incidentId);
+        if (peak == null) {
+            return;
+        }
         int blast = affectedServices(incidentId).size();
         String candidate = Severity.of(peak, blast);
         String current = jdbc.queryForObject("SELECT severity FROM incidents WHERE id = ?", String.class, incidentId);
@@ -189,8 +249,6 @@ public class IncidentService {
             publisher.publish(tenantId, incidentId, IncidentEventKind.RESOLVED, Map.of());
             log.info("incident {} resolved", incidentId);
         }
-        firingSeries.remove(incidentId);
-        peakZ.remove(incidentId);
     }
 
     private String findOpenIncident(String tenantId, Set<String> services) {
