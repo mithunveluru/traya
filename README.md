@@ -1105,8 +1105,13 @@ Send a metric:
 curl -X POST http://localhost:8085/telemetry/metrics \
   -H 'Authorization: Bearer local-dev-token' \
   -H 'Content-Type: application/json' \
-  -d '{"service":"checkout","name":"http.server.duration","value":512.0}'
+  -d "[{\"serviceName\":\"checkout\",\"name\":\"http.server.duration\",
+       \"timestampUnixNano\":$(date +%s)000000000,\"value\":512.0}]"
 ```
+
+The body is an array of signals, and `202 {"accepted":1,"shed":0}` confirms it reached
+Kafka. This JSON endpoint exists for testing and demos; OTLP is the real integration
+surface.
 
 Record a deployment — the highest-value correlation input, and one that belongs in
 your CI pipeline after every release:
