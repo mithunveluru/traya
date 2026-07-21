@@ -4,3 +4,4 @@ gradlew
 infrastructure/
 .githooks/
 pnpm-lock.yaml
+contracts/pacts/
