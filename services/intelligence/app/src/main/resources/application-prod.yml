@@ -18,6 +18,8 @@ traya:
     url: ${CLICKHOUSE_URL}
     username: ${CLICKHOUSE_USER}
     password: ${CLICKHOUSE_PASSWORD}
+  auth:
+    secret: ${TRAYA_AUTH_SECRET}
 
 management:
   endpoint:

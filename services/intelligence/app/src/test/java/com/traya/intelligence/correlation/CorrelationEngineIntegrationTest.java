@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import java.sql.Timestamp;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +49,7 @@ class CorrelationEngineIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
+        registry.add("traya.auth.secret", () -> TokenMint.TEST_SECRET);
         applyMigrations();
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
@@ -63,23 +66,8 @@ class CorrelationEngineIntegrationTest {
     }
 
     static void applyMigrations() throws Exception {
-        String postgresSql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(postgresSql);
-        }
-        String clickhouseSql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/clickhouse/001_telemetry.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(clickhouseUrl(), "traya", "traya");
-                var statement = connection.createStatement()) {
-            for (String stmt : clickhouseSql.split(";")) {
-                if (!stmt.isBlank()) {
-                    statement.execute(stmt);
-                }
-            }
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        TestMigrations.applyClickHouse(clickhouseUrl(), "traya", "traya");
     }
 
     @Autowired

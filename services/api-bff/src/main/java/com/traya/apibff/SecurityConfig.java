@@ -24,9 +24,17 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 class SecurityConfig {
 
+    /** HS256 needs >= 256 bits of key; a short or absent secret is a boot failure, never a default. */
+    private static final int MIN_SECRET_BYTES = 32;
+
     @Bean
     JwtDecoder jwtDecoder(@Value("${traya.auth.secret}") String secret) {
-        return NimbusJwtDecoder.withSecretKey(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"))
+        byte[] key = secret.getBytes(StandardCharsets.UTF_8);
+        if (key.length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "traya.auth.secret must be at least " + MIN_SECRET_BYTES + " bytes, got " + key.length);
+        }
+        return NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
                 .build();
     }
 

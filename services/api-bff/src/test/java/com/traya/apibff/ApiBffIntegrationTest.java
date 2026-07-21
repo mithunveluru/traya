@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.traya.schema.Topics;
 import com.traya.schema.avro.IncidentEvent;
 import com.traya.schema.avro.IncidentEventKind;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
 import java.sql.Timestamp;
@@ -51,7 +53,11 @@ import org.testcontainers.utility.DockerImageName;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"traya.schema-registry.url=mock://bff", "traya.intelligence.url=http://localhost:59999"})
+        properties = {
+            "traya.schema-registry.url=mock://bff",
+            "traya.intelligence.url=http://localhost:59999",
+            "traya.auth.secret=" + TokenMint.TEST_SECRET
+        })
 class ApiBffIntegrationTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -90,23 +96,8 @@ class ApiBffIntegrationTest {
     }
 
     static void applyMigrations() throws Exception {
-        String postgresSql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(postgresSql);
-        }
-        String clickhouseSql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../infrastructure/migrations/clickhouse/001_telemetry.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(clickhouseUrl(), "traya", "traya");
-                var statement = connection.createStatement()) {
-            for (String stmt : clickhouseSql.split(";")) {
-                if (!stmt.isBlank()) {
-                    statement.execute(stmt);
-                }
-            }
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        TestMigrations.applyClickHouse(clickhouseUrl(), "traya", "traya");
     }
 
     @LocalServerPort
@@ -173,9 +164,11 @@ class ApiBffIntegrationTest {
                 });
     }
 
+
+
     private HttpHeaders headers(String tenant, String role) throws Exception {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(TokenMint.mint(TokenMint.DEV_SECRET, tenant, role, 600_000));
+        headers.setBearerAuth(TokenMint.mint(TokenMint.TEST_SECRET, tenant, role, 600_000));
         headers.setContentType(MediaType.APPLICATION_JSON);
         return headers;
     }
@@ -281,7 +274,7 @@ class ApiBffIntegrationTest {
     void newIncidentPushesOverWebSocket() throws Exception {
         seed();
         BlockingQueue<String> received = new LinkedBlockingQueue<>();
-        String token = TokenMint.mint(TokenMint.DEV_SECRET, "tnt_a", "viewer", 600_000);
+        String token = TokenMint.mint(TokenMint.TEST_SECRET, "tnt_a", "viewer", 600_000);
         WebSocketSession session = new StandardWebSocketClient()
                 .execute(
                         new TextWebSocketHandler() {

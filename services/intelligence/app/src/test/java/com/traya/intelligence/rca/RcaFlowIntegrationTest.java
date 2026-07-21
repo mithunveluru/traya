@@ -8,6 +8,8 @@ import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
 import com.traya.schema.avro.IncidentEvent;
 import com.traya.schema.avro.IncidentEventKind;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.util.List;
@@ -61,6 +63,7 @@ class RcaFlowIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
+        registry.add("traya.auth.secret", () -> TokenMint.TEST_SECRET);
         applyMigration();
         registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -71,13 +74,7 @@ class RcaFlowIntegrationTest {
     }
 
     static void applyMigration() throws Exception {
-        String sql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
     @Autowired
@@ -109,7 +106,7 @@ class RcaFlowIntegrationTest {
     }
 
     @Test
-    void incidentIsAutomaticallyAnalyzedWithEvidenceAndAcceptsFeedback() {
+    void incidentIsAutomaticallyAnalyzedWithEvidenceAndAcceptsFeedback() throws Exception {
         graph.observe(new EdgeObservation("tnt_rit", "checkout", "payment", System.currentTimeMillis(), 5, false));
 
         // control plane: the deploy correlation should find (registry rows via SQL)
@@ -161,6 +158,7 @@ class RcaFlowIntegrationTest {
         // feedback round-trip into the calibration corpus
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(TokenMint.mint(TokenMint.TEST_SECRET, "tnt_rit", "responder", 600_000));
         var response = rest.postForEntity(
                 "/api/v1/incidents/" + incidentId + "/feedback",
                 new HttpEntity<>("{\"verdict\":\"correct\",\"comment\":\"spot on\",\"createdBy\":\"it\"}", headers),
@@ -187,6 +185,25 @@ class RcaFlowIntegrationTest {
                         .getStatusCode()
                         .value())
                 .isEqualTo(404);
+
+        // another tenant cannot rate this incident, and no token cannot reach it at all
+        HttpHeaders foreign = new HttpHeaders();
+        foreign.setContentType(MediaType.APPLICATION_JSON);
+        foreign.setBearerAuth(TokenMint.mint(TokenMint.TEST_SECRET, "tnt_other", "responder", 600_000));
+        assertThat(rest.postForEntity(
+                                "/api/v1/incidents/" + incidentId + "/feedback",
+                                new HttpEntity<>("{\"verdict\":\"correct\"}", foreign),
+                                Void.class)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(404);
+        assertThat(rest.postForEntity(
+                                "/api/v1/incidents/" + incidentId + "/feedback",
+                                new HttpEntity<>("{\"verdict\":\"correct\"}", new HttpHeaders()),
+                                Void.class)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(401);
     }
 
     /**

@@ -1,17 +1,15 @@
 package com.traya.intelligence.dependency;
 
+import com.traya.intelligence.AuthContext;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Internal read surface for the graph. api-bff fronts this for humans (#12)
- * and owns end-user auth; tenant arrives explicitly on this internal hop.
- */
+/** Internal read surface for the graph; tenant comes from the forwarded token. */
 @RestController
 class DependencyController {
 
@@ -28,7 +26,8 @@ class DependencyController {
     }
 
     @GetMapping("/api/v1/dependencies")
-    GraphResponse dependencies(@RequestParam String tenant) {
+    GraphResponse dependencies(Authentication auth) {
+        String tenant = AuthContext.tenant(auth);
         List<ServiceEdge> serviceEdges = graph.edges(tenant);
         Set<String> names = new LinkedHashSet<>();
         List<Edge> edges = new ArrayList<>();

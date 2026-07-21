@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.traya.schema.SignalAvroMapper;
 import com.traya.schema.Topics;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import com.traya.telemetry.IdempotencyKeys;
 import com.traya.telemetry.Signal;
 import com.traya.telemetry.SignalType;
@@ -19,6 +21,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -46,6 +51,7 @@ class DependencyGraphIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
+        registry.add("traya.auth.secret", () -> TokenMint.TEST_SECRET);
         applyMigration();
         registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -55,13 +61,7 @@ class DependencyGraphIntegrationTest {
 
     // the real control-plane migration, so schema drift breaks this test
     static void applyMigration() throws Exception {
-        String sql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
     @Autowired
@@ -105,16 +105,17 @@ class DependencyGraphIntegrationTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void tracesBecomeQueryableGraphAndPostgresSnapshot() {
+    void tracesBecomeQueryableGraphAndPostgresSnapshot() throws Exception {
         produce(span("svc-a", "p1", null, "OK", Map.of()));
         produce(span("svc-b", "c1", "p1", "ERROR", Map.of("db.system", "postgres")));
 
         // graph queryable over the internal api
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> {
-            Map<String, Object> body = rest.getForObject("/api/v1/dependencies?tenant=tnt_it", Map.class);
-            assertThat(body.get("edges").toString()).contains("svc-a").contains("svc-b");
+            assertThat(graphFor("tnt_it").get("edges").toString())
+                    .contains("svc-a")
+                    .contains("svc-b");
         });
-        Map<String, Object> body = rest.getForObject("/api/v1/dependencies?tenant=tnt_it", Map.class);
+        Map<String, Object> body = graphFor("tnt_it");
         var edges = (java.util.List<Map<String, Object>>) body.get("edges");
         var ab = edges.stream()
                 .filter(e -> e.get("caller").equals("svc-a") && e.get("callee").equals("svc-b"))
@@ -144,8 +145,23 @@ class DependencyGraphIntegrationTest {
                         Long.class))
                 .isEqualTo(1));
 
-        // tenant scoping: another tenant sees nothing
-        Map<String, Object> other = rest.getForObject("/api/v1/dependencies?tenant=tnt_other", Map.class);
-        assertThat(other.get("edges").toString()).isEqualTo("[]");
+        // tenant scoping comes from the token claim, not the request
+        assertThat(graphFor("tnt_other").get("edges").toString()).isEqualTo("[]");
+    }
+
+    @Test
+    void unauthenticatedGraphReadsAreRejected() {
+        assertThat(rest.getForEntity("/api/v1/dependencies", String.class)
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(401);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> graphFor(String tenant) throws Exception {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(TokenMint.mint(TokenMint.TEST_SECRET, tenant, "viewer", 600_000));
+        return rest.exchange("/api/v1/dependencies", HttpMethod.GET, new HttpEntity<>(headers), Map.class)
+                .getBody();
     }
 }

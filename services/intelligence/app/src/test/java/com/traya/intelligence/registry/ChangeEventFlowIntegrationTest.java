@@ -5,6 +5,8 @@ import static org.awaitility.Awaitility.await;
 
 import com.traya.intelligence.correlation.ChangeEventSource;
 import com.traya.schema.Topics;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
 import java.time.Duration;
@@ -45,6 +47,7 @@ class ChangeEventFlowIntegrationTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
+        registry.add("traya.auth.secret", () -> TokenMint.TEST_SECRET);
         applyMigration();
         registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
@@ -53,13 +56,7 @@ class ChangeEventFlowIntegrationTest {
     }
 
     static void applyMigration() throws Exception {
-        String sql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
     }
 
     @Autowired

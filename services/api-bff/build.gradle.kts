@@ -20,6 +20,7 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("com.clickhouse:clickhouse-jdbc:0.7.1:all")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
+    testImplementation(testFixtures(project(":libs:common-security")))
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("au.com.dius.pact.provider:junit5:4.6.17")
     testImplementation("org.testcontainers:kafka:1.20.4")
@@ -30,8 +31,8 @@ dependencies {
 tasks.register<JavaExec>("mintToken") {
     group = "traya"
     description = "Print a signed local-dev JWT (usage: -Ptenant=tnt_local -Prole=responder)"
-    classpath = sourceSets["main"].runtimeClasspath
-    mainClass = "com.traya.apibff.TokenMint"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass = "com.traya.security.TokenMint"
     args(
         providers.gradleProperty("tenant").getOrElse("tnt_local"),
         providers.gradleProperty("role").getOrElse("responder"),

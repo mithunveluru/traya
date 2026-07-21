@@ -1,10 +1,12 @@
 package com.traya.intelligence.rca;
 
+import com.traya.intelligence.AuthContext;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,14 +31,17 @@ class RcaFeedbackController {
     }
 
     @PostMapping("/api/v1/incidents/{id}/feedback")
-    ResponseEntity<Void> feedback(@PathVariable String id, @RequestBody FeedbackRequest request) {
+    ResponseEntity<Void> feedback(@PathVariable String id, @RequestBody FeedbackRequest request, Authentication auth) {
         if (request.verdict() == null || !VERDICTS.contains(request.verdict())) {
             throw new IllegalArgumentException("verdict must be one of " + VERDICTS);
         }
+        // the tenant filter is the isolation boundary, not the incident id alone
         List<String> analyses = jdbc.queryForList(
-                "SELECT id FROM analysis_results WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
+                "SELECT a.id FROM analysis_results a JOIN incidents i ON i.id = a.incident_id"
+                        + " WHERE a.incident_id = ? AND i.tenant_id = ? ORDER BY a.created_at DESC LIMIT 1",
                 String.class,
-                id);
+                id,
+                AuthContext.tenant(auth));
         if (analyses.isEmpty()) {
             return ResponseEntity.notFound().build();
         }

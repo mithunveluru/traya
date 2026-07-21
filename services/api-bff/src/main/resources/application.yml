@@ -27,8 +27,8 @@ traya:
   intelligence:
     url: ${INTELLIGENCE_URL:http://localhost:8083}
   auth:
-    # hs256 dev secret, prod must provide its own (>= 32 bytes)
-    secret: ${TRAYA_AUTH_SECRET:traya-local-dev-secret-0123456789abcdef}
+    # no default: an unset secret must fail the boot, not fall back to a known key
+    secret: ${TRAYA_AUTH_SECRET}
 
 logging:
   structured:
@@ -50,7 +50,7 @@ management:
           include: livenessState
           additional-path: server:/health
         readiness:
-          include: readinessState,db
+          include: readinessState,db,incidentEventsFeed
           additional-path: server:/ready
   metrics:
     tags:

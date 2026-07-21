@@ -1,4 +1,4 @@
-package com.traya.apibff;
+package com.traya.security;
 
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -8,10 +8,14 @@ import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
-/** Local-dev token minting (`make token`); real deployments issue tokens from their IdP. */
+/**
+ * Token minting for tests and `make token`. A test fixture, so it never ships
+ * in a service jar; real deployments issue tokens from their IdP.
+ */
 public final class TokenMint {
 
-    static final String DEV_SECRET = "traya-local-dev-secret-0123456789abcdef";
+    /** Fixed secret for tests that boot a resource server; never a runtime default. */
+    public static final String TEST_SECRET = "traya-test-secret-0123456789abcdef";
 
     private TokenMint() {}
 
@@ -29,9 +33,13 @@ public final class TokenMint {
     }
 
     public static void main(String[] args) throws Exception {
+        String secret = System.getenv("TRAYA_AUTH_SECRET");
+        if (secret == null || secret.isBlank()) {
+            System.err.println("TRAYA_AUTH_SECRET is unset, run 'make secret' then re-source .env");
+            System.exit(1);
+        }
         String tenant = args.length > 0 ? args[0] : "tnt_local";
         String role = args.length > 1 ? args[1] : "responder";
-        System.out.println(
-                mint(System.getenv().getOrDefault("TRAYA_AUTH_SECRET", DEV_SECRET), tenant, role, 12 * 60 * 60_000));
+        System.out.println(mint(secret, tenant, role, 12 * 60 * 60_000));
     }
 }

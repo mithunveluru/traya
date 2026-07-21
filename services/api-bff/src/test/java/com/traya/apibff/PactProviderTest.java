@@ -6,6 +6,8 @@ import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvide
 import au.com.dius.pact.provider.junitsupport.Provider;
 import au.com.dius.pact.provider.junitsupport.State;
 import au.com.dius.pact.provider.junitsupport.loader.PactFolder;
+import com.traya.security.TestMigrations;
+import com.traya.security.TokenMint;
 import java.sql.Timestamp;
 import java.time.Instant;
 import org.apache.hc.core5.http.HttpRequest;
@@ -36,7 +38,8 @@ import org.testcontainers.utility.DockerImageName;
         properties = {
             "traya.schema-registry.url=mock://pact",
             "traya.intelligence.url=http://localhost:59999",
-            "traya.clickhouse.url=jdbc:clickhouse://localhost:59998/none"
+            "traya.clickhouse.url=jdbc:clickhouse://localhost:59998/none",
+            "traya.auth.secret=" + TokenMint.TEST_SECRET
         })
 @Provider("traya-api-bff")
 @PactFolder("../../contracts/pacts")
@@ -50,13 +53,7 @@ class PactProviderTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
-        String sql = java.nio.file.Files.readString(
-                java.nio.file.Path.of("../../infrastructure/migrations/postgres/V1__control_plane.sql"));
-        try (var connection = java.sql.DriverManager.getConnection(
-                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
-                var statement = connection.createStatement()) {
-            statement.execute(sql);
-        }
+        TestMigrations.applyPostgres(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
         registry.add("traya.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
@@ -80,7 +77,7 @@ class PactProviderTest {
         // the pact carries a placeholder token; swap in one this provider accepts
         request.removeHeaders("Authorization");
         request.addHeader(
-                "Authorization", "Bearer " + TokenMint.mint(TokenMint.DEV_SECRET, "tnt_a", "viewer", 600_000));
+                "Authorization", "Bearer " + TokenMint.mint(TokenMint.TEST_SECRET, "tnt_a", "viewer", 600_000));
         context.verifyInteraction();
     }
 

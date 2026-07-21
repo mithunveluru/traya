@@ -104,11 +104,8 @@ class ServiceController {
     private Map<String, Double> graphHealth(String tenant) {
         Map<String, Double> health = new LinkedHashMap<>();
         try {
-            JsonNode graph = intelligence
-                    .get()
-                    .uri("/api/v1/dependencies?tenant={tenant}", tenant)
-                    .retrieve()
-                    .body(JsonNode.class);
+            JsonNode graph =
+                    intelligence.get().uri("/api/v1/dependencies").retrieve().body(JsonNode.class);
             if (graph != null) {
                 for (JsonNode node : graph.path("nodes")) {
                     health.put(node.path("name").asText(), node.path("health").asDouble());
