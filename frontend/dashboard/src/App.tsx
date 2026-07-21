@@ -3,7 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { ArrowUpRight, LogOut, Waves } from "lucide-react";
 import { tokenStore } from "./api";
 import { useIncidentStream } from "./ws";
-import { Button, Card, IconButton, Input } from "./components/ui";
+import { Button, Card, EmptyState, IconButton, Input } from "./components/ui";
 import { Severity } from "./components/ui/display";
 import Sidebar from "./components/Sidebar";
 import CommandPalette from "./components/CommandPalette";
@@ -152,6 +152,22 @@ export default function App() {
               <Route path="/incidents/:id" element={<IncidentDetail />} />
               <Route path="/incidents/:id/rca" element={<IncidentDetail />} />
               <Route path="/incidents/:id/replay" element={<IncidentDetail />} />
+              <Route
+                path="*"
+                element={
+                  <EmptyState
+                    title="Page not found"
+                    description={
+                      <>
+                        Nothing lives at this address.{" "}
+                        <Link to="/" className="text-ink underline">
+                          Back to overview
+                        </Link>
+                      </>
+                    }
+                  />
+                }
+              />
             </Routes>
           </div>
         </main>
