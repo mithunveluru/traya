@@ -44,7 +44,12 @@ export default function Services() {
         title="Services"
         description="Discovered automatically from telemetry. Health is derived from the error rate and latency of every call into a service."
         actions={
-          <SearchField value={query} onChange={setQuery} placeholder="Filter services" className="w-60" />
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            placeholder="Filter services"
+            className="w-60"
+          />
         }
       />
 

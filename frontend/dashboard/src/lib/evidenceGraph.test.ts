@@ -14,7 +14,12 @@ const analysis: Analysis = {
     {
       normalizedScore: 1,
       scored: {
-        candidate: { type: "METRIC", service: "payment", description: "pool z=+7", timestampMillis: 1 },
+        candidate: {
+          type: "METRIC",
+          service: "payment",
+          description: "pool z=+7",
+          timestampMillis: 1,
+        },
         score: 0.8,
         evidence: [
           { type: "METRIC", description: "pool spiked", weight: 1, ref: "r1" },

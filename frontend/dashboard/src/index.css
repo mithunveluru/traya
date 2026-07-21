@@ -55,7 +55,10 @@ body {
   background: var(--color-ground);
   color: var(--color-ink-2);
   font-family: var(--font-sans);
-  font-feature-settings: "cv05" 1, "ss01" 1, "calt" 1;
+  font-feature-settings:
+    "cv05" 1,
+    "ss01" 1,
+    "calt" 1;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -104,12 +107,7 @@ body {
 
 /* Skeletons: a slow sheen, not a pulse — reads as "loading", not "broken". */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-sunken) 25%,
-    #eceef2 37%,
-    var(--color-sunken) 63%
-  );
+  background: linear-gradient(90deg, var(--color-sunken) 25%, #eceef2 37%, var(--color-sunken) 63%);
   background-size: 400% 100%;
   animation: sheen 1.4s ease infinite;
 }
@@ -132,7 +130,9 @@ body {
   display: none;
 }
 .react-flow__edge-path {
-  transition: stroke 160ms ease, stroke-width 160ms ease;
+  transition:
+    stroke 160ms ease,
+    stroke-width 160ms ease;
 }
 /* current flowing along a live dependency edge */
 .edge-flow {

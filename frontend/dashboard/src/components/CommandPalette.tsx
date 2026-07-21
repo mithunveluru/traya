@@ -62,7 +62,9 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
     ];
     const term = query.trim().toLowerCase();
     return term
-      ? all.filter((i) => i.label.toLowerCase().includes(term) || i.group.toLowerCase().includes(term))
+      ? all.filter(
+          (i) => i.label.toLowerCase().includes(term) || i.group.toLowerCase().includes(term),
+        )
       : all;
   }, [incidents, services, query]);
 

@@ -62,7 +62,11 @@ export default function Incidents() {
     const sign = direction === "asc" ? 1 : -1;
     return (incidents ?? [])
       .filter((i) =>
-        filter === "all" ? true : filter === "open" ? i.status !== "resolved" : i.status === "resolved",
+        filter === "all"
+          ? true
+          : filter === "open"
+            ? i.status !== "resolved"
+            : i.status === "resolved",
       )
       .filter((i) =>
         term === ""
@@ -224,7 +228,8 @@ export default function Incidents() {
           {pages > 1 && (
             <div className="mt-4 flex items-center justify-between">
               <span className="text-[13px] text-ink-3 tnum">
-                {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, rows.length)} of {rows.length}
+                {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, rows.length)} of{" "}
+                {rows.length}
               </span>
               <div className="flex items-center gap-2">
                 <Button size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>

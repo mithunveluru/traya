@@ -150,7 +150,10 @@ export function HealthDot({
   ];
   return (
     <span className="relative inline-flex shrink-0 items-center justify-center" aria-hidden>
-      <span className={`absolute rounded-full ${ring}`} style={{ width: size * 2, height: size * 2 }} />
+      <span
+        className={`absolute rounded-full ${ring}`}
+        style={{ width: size * 2, height: size * 2 }}
+      />
       <span className={`rounded-full ${cls}`} style={{ width: size, height: size }} />
     </span>
   );
@@ -181,7 +184,14 @@ export function ConfidenceRing({ value, label }: { value: number; label: string 
   return (
     <div className="flex items-center gap-2.5">
       <svg width="38" height="38" viewBox="0 0 38 38" className="-rotate-90">
-        <circle cx="19" cy="19" r={r} fill="none" stroke="var(--color-hairline)" strokeWidth="3.5" />
+        <circle
+          cx="19"
+          cy="19"
+          r={r}
+          fill="none"
+          stroke="var(--color-hairline)"
+          strokeWidth="3.5"
+        />
         <circle
           cx="19"
           cy="19"

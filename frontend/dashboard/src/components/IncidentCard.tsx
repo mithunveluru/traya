@@ -60,7 +60,10 @@ export default function IncidentCard({ incident }: { incident: IncidentSummary }
 
         <div className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-brand">
           Investigate
-          <ArrowRight size={14} className="transition-transform duration-150 group-hover:translate-x-0.5" />
+          <ArrowRight
+            size={14}
+            className="transition-transform duration-150 group-hover:translate-x-0.5"
+          />
         </div>
       </Link>
     </Card>

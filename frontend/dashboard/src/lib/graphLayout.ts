@@ -29,8 +29,7 @@ export function layerLayout(nodes: GraphNode[], edges: GraphEdge[]): Positioned[
     }
     seen.add(name);
     const parents = callers.get(name) ?? [];
-    const value =
-      parents.length === 0 ? 0 : 1 + Math.max(...parents.map((p) => resolve(p, seen)));
+    const value = parents.length === 0 ? 0 : 1 + Math.max(...parents.map((p) => resolve(p, seen)));
     depth.set(name, Math.min(value, nodes.length));
     return depth.get(name)!;
   };

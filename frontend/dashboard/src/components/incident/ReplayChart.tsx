@@ -251,7 +251,14 @@ export default function ReplayChart({ replay }: { replay: ReplayData }) {
             />
             {/* hover crosshair reads every lane at once */}
             {hoverX != null && (
-              <line x1={hoverX} x2={hoverX} y1={0} y2={height - 26} stroke={color.brand} strokeWidth={1} />
+              <line
+                x1={hoverX}
+                x2={hoverX}
+                y1={0}
+                y2={height - 26}
+                stroke={color.brand}
+                strokeWidth={1}
+              />
             )}
           </svg>
         </div>

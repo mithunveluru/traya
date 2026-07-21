@@ -11,7 +11,11 @@ const KIND: Record<string, { box: string; chip: string; label: string }> = {
   symptom: { box: "border-crit/30 bg-[#fef3f2]", chip: "bg-crit", label: "Symptom" },
   candidate: { box: "border-hairline-strong bg-surface", chip: "bg-brand", label: "Hypothesis" },
   evidence: { box: "border-hairline bg-surface", chip: "bg-telemetry", label: "Evidence" },
-  negative: { box: "border-dashed border-hairline-strong bg-sunken", chip: "bg-ink-3", label: "Ruled out" },
+  negative: {
+    box: "border-dashed border-hairline-strong bg-sunken",
+    chip: "bg-ink-3",
+    label: "Ruled out",
+  },
 };
 
 function EvidenceNode({ data }: NodeProps) {

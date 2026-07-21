@@ -132,7 +132,9 @@ export function Th({
 }
 
 export function Td({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <td className={`border-b border-hairline px-4 py-3 align-middle ${className}`}>{children}</td>;
+  return (
+    <td className={`border-b border-hairline px-4 py-3 align-middle ${className}`}>{children}</td>
+  );
 }
 
 export function Tr({
@@ -180,7 +182,10 @@ export function Dialog({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
-      <div className="fade absolute inset-0 bg-[#0b0d12]/25 backdrop-blur-[2px]" onClick={onClose} />
+      <div
+        className="fade absolute inset-0 bg-[#0b0d12]/25 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
       <div
         role="dialog"
         aria-modal="true"

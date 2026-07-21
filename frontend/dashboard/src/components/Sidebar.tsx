@@ -21,23 +21,25 @@ import { useFavourites, useRecents } from "../lib/prefs";
  * working on are one click away. Collapses to icons; state persists.
  */
 
-const NAV: { group: string; items: { to: string; label: string; icon: LucideIcon; end?: boolean }[] }[] =
-  [
-    {
-      group: "Monitor",
-      items: [
-        { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-        { to: "/incidents", label: "Incidents", icon: Activity },
-      ],
-    },
-    {
-      group: "Explore",
-      items: [
-        { to: "/services", label: "Services", icon: Server },
-        { to: "/dependencies", label: "Dependencies", icon: Share2 },
-      ],
-    },
-  ];
+const NAV: {
+  group: string;
+  items: { to: string; label: string; icon: LucideIcon; end?: boolean }[];
+}[] = [
+  {
+    group: "Monitor",
+    items: [
+      { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/incidents", label: "Incidents", icon: Activity },
+    ],
+  },
+  {
+    group: "Explore",
+    items: [
+      { to: "/services", label: "Services", icon: Server },
+      { to: "/dependencies", label: "Dependencies", icon: Share2 },
+    ],
+  },
+];
 
 export default function Sidebar({
   collapsed,
@@ -55,7 +57,9 @@ export default function Sidebar({
 
   const item = (isActive: boolean) =>
     `group relative flex h-8 items-center gap-2.5 rounded-[var(--radius-control)] px-2 text-[13px] transition-colors ${
-      isActive ? "bg-brand-wash font-medium text-brand" : "text-ink-2 hover:bg-sunken hover:text-ink"
+      isActive
+        ? "bg-brand-wash font-medium text-brand"
+        : "text-ink-2 hover:bg-sunken hover:text-ink"
     }`;
 
   return (
