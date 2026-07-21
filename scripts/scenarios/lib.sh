@@ -28,7 +28,7 @@ reset_scenario_state() {
   list=$(printf "'%s'," "${services[@]}")
   list="${list%,}"
 
-  docker exec traya-postgres-1 psql -q -U traya -d traya \
+  docker exec traya-postgres-1 psql -q -U "${POSTGRES_USER:-traya}" -d "${POSTGRES_DB:-traya}" \
     -c "DELETE FROM rca_feedback WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
     -c "DELETE FROM evidence WHERE analysis_id IN (SELECT a.id FROM analysis_results a JOIN incidents i ON i.id=a.incident_id WHERE i.tenant_id='$TENANT')" \
     -c "DELETE FROM analysis_results WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
@@ -38,9 +38,9 @@ reset_scenario_state() {
 
   # telemetry from the previous run, which would otherwise sit inside the
   # correlation window and be mistaken for evidence of this one
-  docker exec traya-clickhouse-1 clickhouse-client --user traya --password traya --database traya \
+  docker exec traya-clickhouse-1 clickhouse-client --user "${CLICKHOUSE_USER:-traya}" --password "${CLICKHOUSE_PASSWORD:-traya}" --database traya \
     -q "DELETE FROM spans WHERE tenant_id='$TENANT' AND service_name IN ($list)" >/dev/null 2>&1 || true
-  docker exec traya-clickhouse-1 clickhouse-client --user traya --password traya --database traya \
+  docker exec traya-clickhouse-1 clickhouse-client --user "${CLICKHOUSE_USER:-traya}" --password "${CLICKHOUSE_PASSWORD:-traya}" --database traya \
     -q "DELETE FROM metrics WHERE tenant_id='$TENANT' AND service_name IN ($list)" >/dev/null 2>&1 || true
 
   # detector baselines are derived state; stale windows would skew the z-scores
@@ -76,7 +76,7 @@ assert_top_hypothesis() {
   log "waiting for Traya to detect and diagnose (expecting /$expect/)…"
   while [ "$waited" -lt "$timeout" ]; do
     local row
-    row=$(docker exec traya-postgres-1 psql -U traya -d traya -tAc \
+    row=$(docker exec traya-postgres-1 psql -U "${POSTGRES_USER:-traya}" -d "${POSTGRES_DB:-traya}" -tAc \
       "SELECT a.candidates FROM analysis_results a JOIN incidents i ON i.id = a.incident_id
        WHERE i.tenant_id = '$TENANT' AND i.detected_at > now() - interval '20 minutes'
        ORDER BY a.created_at DESC LIMIT 1" 2>/dev/null || true)

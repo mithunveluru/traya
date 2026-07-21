@@ -16,7 +16,7 @@ fail() {
 }
 
 ch() {
-  docker exec traya-clickhouse-1 clickhouse-client --user traya --password traya --database traya -q "$1" 2>/dev/null
+  docker exec traya-clickhouse-1 clickhouse-client --user "${CLICKHOUSE_USER:-traya}" --password "${CLICKHOUSE_PASSWORD:-traya}" --database traya -q "$1" 2>/dev/null
 }
 
 require_infra() {

@@ -42,7 +42,7 @@ chaos:
 	bash scripts/chaos/run-all.sh
 
 seed:
-	$(COMPOSE) exec -T postgres psql -U traya -d traya -c \
+	$(COMPOSE) exec -T postgres psql -U "$${POSTGRES_USER:-traya}" -d "$${POSTGRES_DB:-traya}" -c \
 		"INSERT INTO tenants (id, name) VALUES ('tnt_local', 'local') ON CONFLICT (id) DO NOTHING"
 register-schemas:
 	./gradlew :libs:schema:registerSchemas
