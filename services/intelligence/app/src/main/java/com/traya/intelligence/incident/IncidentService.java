@@ -99,8 +99,10 @@ public class IncidentService {
                     new Timestamp(System.currentTimeMillis() - staleFiringMillis));
             if (settled > 0) {
                 log.info("{} firing series went stale, settling their incidents", settled);
-                resolveSettledIncidents();
             }
+            // unconditional: a run that settled the series then died leaves an incident
+            // no later sweep would ever revisit, which is the strand this exists to prevent
+            resolveSettledIncidents();
         } catch (RuntimeException e) {
             // the sweep is the only thing that settles a stranded incident, a silent failure strands it again
             log.error("stale firing sweep failed, retrying next tick", e);

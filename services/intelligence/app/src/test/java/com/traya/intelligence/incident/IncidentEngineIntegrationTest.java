@@ -121,6 +121,17 @@ class IncidentEngineIntegrationTest {
                 .isEqualTo(1);
     }
 
+    // a previous sweep settled the series then died before resolving; nothing else revisits it
+    @Test
+    void anIncidentWhoseSeriesWereAlreadySettledIsStillResolved() {
+        seedOpenIncident("inc_stranded", "tnt_sweep:svc:stranded", 6.0, 10 * 60_000);
+        jdbc.update("UPDATE incident_series SET firing = false WHERE incident_id = 'inc_stranded'");
+
+        incidents.sweepStaleFiringSeries();
+
+        assertThat(statusOf("inc_stranded")).isEqualTo("resolved");
+    }
+
     @Test
     void aStillFiringSeriesSurvivesTheSweep() {
         seedOpenIncident("inc_live", "tnt_sweep:svc:live", 6.0, 0);
