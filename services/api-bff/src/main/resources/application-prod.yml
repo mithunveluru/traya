@@ -23,3 +23,6 @@ traya:
     url: ${INTELLIGENCE_URL}
   auth:
     secret: ${TRAYA_AUTH_SECRET}
+  ws:
+    # dashboard origins, comma separated, no wildcard in prod
+    allowed-origins: ${TRAYA_WS_ALLOWED_ORIGINS}
