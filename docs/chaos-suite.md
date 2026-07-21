@@ -10,7 +10,7 @@ live-stack scripts that inject real container failures.
 
 ## Coverage map
 
-| Failure (PLAN Week 6) | Survives | Correct behaviour | Proof |
+| Failure mode | Survives | Correct behaviour | Proof |
 |---|---|---|---|
 | **Load spike / overload** | gateway stays up, 0% 5xx | load-sheds (429) before OOM | `scripts/chaos/gateway-loadshed.sh` (k6, 300 VUs vs a 50 budget) |
 | **Store outage (ClickHouse down mid-ingest)** | consumers pause, offsets uncommitted | full replay on recovery, **no data loss** | `scripts/chaos/store-outage.sh` (live) + `StreamProcessorIntegrationTest.clickhouseOutagePausesConsumptionAndReplaysOnRecovery` (CI) |
