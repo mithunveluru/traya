@@ -10,8 +10,8 @@ Traya ingests OpenTelemetry signals, detects incidents, reconstructs the failure
 timeline, and produces evidence-backed root-cause hypotheses with an honest
 confidence score.
 
-[![CI](https://img.shields.io/badge/CI-passing-brightgreen)](../../actions/workflows/ci.yml)
-[![Integration](https://img.shields.io/badge/integration-weekly-blue)](../../actions/workflows/integration.yml)
+[![CI](https://github.com/mithunveluru/traya/actions/workflows/ci.yml/badge.svg)](https://github.com/mithunveluru/traya/actions/workflows/ci.yml)
+[![Integration](https://github.com/mithunveluru/traya/actions/workflows/integration.yml/badge.svg)](https://github.com/mithunveluru/traya/actions/workflows/integration.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Release](https://img.shields.io/badge/release-0.1.0--SNAPSHOT-lightgrey)](../../releases)
 [![Java](https://img.shields.io/badge/Java-21-orange)](https://openjdk.org/projects/jdk/21/)
@@ -588,7 +588,6 @@ across the incident window. Rendered as a tab within Incident Detail.
 
 ### Dependencies
 
-![Dependency graph](docs/images/dependency-graph.png)
 
 **Purpose.** Show the live topology Traya inferred, and where health is degraded.
 
@@ -602,7 +601,6 @@ spans.
 
 ### Services
 
-![Services](docs/images/services.png)
 
 **Purpose.** The service inventory with rolling health.
 
@@ -614,7 +612,6 @@ open incidents.
 
 ### Deployments
 
-![Deployments](docs/images/deployments.png)
 
 **Purpose.** The full change log, not just the recent slice shown on Overview.
 
@@ -643,7 +640,6 @@ near 200 points, and the bucket size is displayed rather than hidden.
 
 ### Traces
 
-![Trace explorer](docs/images/trace-explorer.png)
 
 **Purpose.** Find a request and see which hop cost the time.
 
@@ -658,7 +654,6 @@ treated as roots, so a partial trace still renders.
 
 ### Logs
 
-![Log explorer](docs/images/log-explorer.png)
 
 **Purpose.** Free-text search across log bodies in a window.
 
@@ -672,7 +667,6 @@ monospace result list. Severity matching is case-insensitive because OTel
 
 ### Settings
 
-![Settings](docs/images/settings.png)
 
 **Purpose.** Show the session, local preferences, and the configuration that produced
 your last RCA.
@@ -1253,19 +1247,10 @@ FluxLimit scenario, which produces a realistic incident rather than empty state.
 | `dashboard-overview.png` | Overview with at least one active incident and recent changes populated |
 | `incidents.png` | Incidents list with mixed severities and a search term applied |
 | `incident-detail.png` | Incident Detail showing conclusion, confidence label, and ranked candidates |
-| `root-cause-analysis.png` | the ranked-candidates and *Ruled out* panels, scrolled to show negative evidence |
-| `evidence-graph.png` | the evidence DAG expanded, symptom through candidate to signals |
 | `timeline-replay.png` | replay scrubber mid-window, multiple series aligned, event markers visible |
-| `dependency-graph.png` | dependency canvas with a degraded edge and a node selected |
-| `services.png` | Services table with health values spanning healthy and degraded |
-| `deployments.png` | Deployments filtered to deploys, several services represented |
 | `metrics-explorer.png` | a metric with a visible anomaly, crosshair reading two services |
-| `trace-explorer.png` | a trace waterfall with an errored leaf span, three services deep |
-| `log-explorer.png` | logs filtered to errors, at least one row carrying a trace link |
-| `settings.png` | Settings scrolled to the detection rules table |
-| `incident-lifecycle.png` | annotated diagram: change through detection, grouping, correlation, ranking |
-| `telemetry-flow.png` | annotated ingest path from SDK to ClickHouse |
-| `architecture.png` | rendered system architecture for use outside GitHub |
+
+Capture conventions for further views are in `docs/images/README.md`.
 
 ---
 
@@ -1274,7 +1259,6 @@ FluxLimit scenario, which produces a realistic incident rather than empty state.
 | Document | Contents | Status |
 | --- | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | the authoritative design: components, data, API, reliability, security, ADRs | current |
-| [PLAN.md](PLAN.md) | the executable roadmap and issue breakdown | current |
 | [docs/reference-integrations.md](docs/reference-integrations.md) | the integration pattern and per-service scenarios | current |
 | [docs/chaos-suite.md](docs/chaos-suite.md) | failure coverage map and observed results | current |
 | `docs/development.md` | local workflow and conventions | planned |
@@ -1282,10 +1266,6 @@ FluxLimit scenario, which produces a realistic incident rather than empty state.
 | `docs/api.md` | full endpoint reference | planned |
 | `CONTRIBUTING.md` | contribution guide | planned |
 | `docs/adr/` | decision records, currently summarized in ARCHITECTURE.md Appendix A | planned |
-
-> `ARCHITECTURE.md` and `PLAN.md` still refer to the project as **Pulse**, its
-> original name. The code, packages, and artifacts use **Traya**. The rename is
-> incomplete in those documents only.
 
 ---
 
