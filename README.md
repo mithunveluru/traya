@@ -269,12 +269,24 @@ Every incident carries an event-sourced timeline (`change`, `signal`, `onset`,
 multi-signal frames bucketed at ten seconds across the incident window, so signals
 can be scrubbed together against the event sequence.
 
+### Raw telemetry exploration
+
+Metrics, traces and logs are queryable directly — plot any ingested series, search
+traces by service, status or duration and read one as a span waterfall, and search
+log bodies in a window. Log entries carrying a trace ID link to that trace.
+
+**Why it exists:** automated correlation covers the common cases, not all of them.
+An engineer who disagrees with a conclusion, or hits a failure the rules do not
+model, needs the underlying evidence without leaving for another tool. Because all
+three signals live in one store, that path is a link rather than a context switch.
+
 ### Graceful degradation
 
 Losing the intelligence tier degrades Traya to plain monitoring: ingest and query
 keep working, incidents queue as Kafka events and are analyzed on recovery. Analyses
 that ran without a source record it in `degradedSources`, so a partial answer is
-visibly partial.
+visibly partial. The explorers degrade the same way: a ClickHouse outage returns
+empty results rather than failing the page, leaving the control plane usable.
 
 ---
 
@@ -509,6 +521,11 @@ Dashboard
 The dashboard is conclusion-first. It never opens on a wall of raw graphs. Sign in by
 pasting the output of `make token`; the tenant is derived server-side from the token.
 
+Navigation is grouped by intent. **Monitor** (Overview, Incidents) is where an
+on-call engineer lands. **Explore** (Services, Dependencies, Deployments, Metrics,
+Traces, Logs) is the raw evidence underneath a conclusion, for the cases automated
+analysis does not cover or when you want to check its work.
+
 ### Overview
 
 ![Overview](docs/images/dashboard-overview.png)
@@ -594,6 +611,80 @@ useful when verifying that a new integration is actually reporting.
 
 **Elements.** Filterable table of service, environment, health score, status, and
 open incidents.
+
+### Deployments
+
+![Deployments](docs/images/deployments.png)
+
+**Purpose.** The full change log, not just the recent slice shown on Overview.
+
+**Workflow.** Answer "what shipped, and when" directly. Deploys, config edits,
+feature flags and infrastructure events are the same class of signal to Traya — a
+change close to an incident's onset is a candidate cause, and this is where you read
+the record that correlation searches.
+
+**Elements.** Type filter (deploys, config, infra, flags), free-text filter over
+service and version, newest first with both absolute time and age.
+
+### Metrics
+
+![Metrics explorer](docs/images/metrics-explorer.png)
+
+**Purpose.** Plot any ingested metric over a window.
+
+**Workflow.** Check the detector's own input. Detection runs a robust z-score against
+the median of exactly this series, so when a rule fires — or fails to — this is where
+you see why.
+
+**Elements.** Service and metric pickers populated from what has actually been
+ingested, range selector, one line per emitting service on a shared axis, and a
+crosshair that reads every series at the same instant. The step is chosen to land
+near 200 points, and the bucket size is displayed rather than hidden.
+
+### Traces
+
+![Trace explorer](docs/images/trace-explorer.png)
+
+**Purpose.** Find a request and see which hop cost the time.
+
+**Workflow.** Search by service, error status or minimum duration, then open a trace
+to read its waterfall. A span's indentation is its call depth, so "the API waited on
+payment, which waited on Redis" is structural rather than inferred from timestamps.
+
+**Elements.** Search table showing root service and operation, duration, span and
+service counts, and error count. The detail view renders a span waterfall coloured by
+service, with errored spans marked. Spans whose parent is outside the window are
+treated as roots, so a partial trace still renders.
+
+### Logs
+
+![Log explorer](docs/images/log-explorer.png)
+
+**Purpose.** Free-text search across log bodies in a window.
+
+**Workflow.** The last mile of an investigation, once RCA has named a service and you
+want the message it emitted. Entries carrying a trace ID link straight to that
+trace — the metrics-to-traces-to-logs join that normally costs three tools.
+
+**Elements.** Service, severity and range filters, debounced body search, and a dense
+monospace result list. Severity matching is case-insensitive because OTel
+`SeverityText` is free-form and varies by SDK.
+
+### Settings
+
+![Settings](docs/images/settings.png)
+
+**Purpose.** Show the session, local preferences, and the configuration that produced
+your last RCA.
+
+**Workflow.** An engineer reading a confidence score needs to know which weights and
+thresholds generated it. Those values are read live from the running intelligence
+tier rather than copied into documentation that can drift.
+
+**Elements.** Tenant, role and token expiry read from the token; sign out; sidebar
+default; a control to clear pinned and recent incidents. Then, read-only: the RCA
+engine version, the four scoring weights, and every detection rule with its metric
+glob, z threshold and sustain window.
 
 ---
 
@@ -1099,9 +1190,24 @@ REST for query and command, WebSocket for live push. Everything is versioned und
 | `POST` | `/api/v1/incidents/{id}/feedback` | RCA verdict for calibration |
 | `GET` | `/api/v1/services` | discovered services with rolling health |
 | `GET` | `/api/v1/services/{id}/health` | health detail and key signals |
-| `GET` | `/api/v1/changes` | recent change events |
+| `GET` | `/api/v1/changes` | change log, filterable by service and type |
 | `GET` | `/api/v1/dependencies` | dependency graph nodes and edges |
+| `GET` | `/api/v1/settings` | live engine version, scoring weights, detection rules |
 | `WS` | `/api/v1/stream/incidents` | live `OPENED` / `UPDATED` / `ANALYZED` / `RESOLVED` |
+
+### Telemetry explorers — `api-bff` (:8084)
+
+Raw reads over ClickHouse. Every predicate is a bound parameter and every query is
+prefixed by the tenant from the token, which is also the leading column of the sort
+key. A ClickHouse outage degrades these to empty rather than failing the page.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/v1/logs` | log search — service, severity, body text, window |
+| `GET` | `/api/v1/metrics/names` | metric names actually ingested, per service |
+| `GET` | `/api/v1/metrics/series` | bucketed series, one per emitting service |
+| `GET` | `/api/v1/traces` | trace search — service, status, minimum duration |
+| `GET` | `/api/v1/traces/{traceId}` | every span of one trace, ordered for a waterfall |
 
 ### Ingest surface — `telemetry-gateway` (:8085, gRPC :4317)
 
@@ -1147,6 +1253,11 @@ FluxLimit scenario, which produces a realistic incident rather than empty state.
 | `timeline-replay.png` | replay scrubber mid-window, multiple series aligned, event markers visible |
 | `dependency-graph.png` | dependency canvas with a degraded edge and a node selected |
 | `services.png` | Services table with health values spanning healthy and degraded |
+| `deployments.png` | Deployments filtered to deploys, several services represented |
+| `metrics-explorer.png` | a metric with a visible anomaly, crosshair reading two services |
+| `trace-explorer.png` | a trace waterfall with an errored leaf span, three services deep |
+| `log-explorer.png` | logs filtered to errors, at least one row carrying a trace link |
+| `settings.png` | Settings scrolled to the detection rules table |
 | `incident-lifecycle.png` | annotated diagram: change through detection, grouping, correlation, ranking |
 | `telemetry-flow.png` | annotated ingest path from SDK to ClickHouse |
 | `architecture.png` | rendered system architecture for use outside GitHub |
