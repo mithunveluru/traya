@@ -72,6 +72,12 @@ class CorrelationWiring {
         return new JdbcTemplate(dataSource);
     }
 
+    /** Exposed as a bean so the settings surface can report the live weights. */
+    @Bean
+    ScoringWeights scoringWeights(CorrelationProperties properties) {
+        return properties.weights();
+    }
+
     @Bean
     CorrelationEngine correlationEngine(
             ChangeEventSource changes,

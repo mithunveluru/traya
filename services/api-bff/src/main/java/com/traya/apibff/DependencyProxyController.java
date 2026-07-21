@@ -19,4 +19,10 @@ class DependencyProxyController {
     JsonNode dependencies() {
         return intelligence.get().uri("/api/v1/dependencies").retrieve().body(JsonNode.class);
     }
+
+    /** Live analysis configuration, owned by the intelligence tier that applies it. */
+    @GetMapping("/api/v1/settings")
+    JsonNode settings() {
+        return intelligence.get().uri("/api/v1/settings").retrieve().body(JsonNode.class);
+    }
 }

@@ -56,6 +56,13 @@ export function useRecents() {
   return usePrefsValue<RecentIncident[]>(RECENTS, []);
 }
 
+/** Drops pinned and recent incidents; the token is cleared separately on sign out. */
+export function clearPrefs() {
+  localStorage.removeItem(FAVOURITES);
+  localStorage.removeItem(RECENTS);
+  window.dispatchEvent(new CustomEvent("traya:prefs"));
+}
+
 /** Records a visit; keeps the six most recent, most-recent first. */
 export function noteVisit(incident: RecentIncident) {
   const current = read<RecentIncident[]>(RECENTS, []).filter((r) => r.id !== incident.id);
