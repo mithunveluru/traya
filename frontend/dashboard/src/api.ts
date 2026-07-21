@@ -95,6 +95,59 @@ export interface ChangeEvent {
   payload: Record<string, string>;
 }
 
+export interface LogEntry {
+  service: string;
+  severity: string;
+  name: string;
+  body: string;
+  trace_id: string | null;
+  ts: string;
+}
+
+export interface ExploreWindow {
+  from: string;
+  to: string;
+}
+
+export interface DetectionRule {
+  name: string;
+  metric: string;
+  z: number;
+  for_seconds: number;
+}
+
+export interface Settings {
+  engine_version: string;
+  weights: {
+    temporal: number;
+    topological: number;
+    strength: number;
+    directionality: number;
+  };
+  rules: DetectionRule[];
+}
+
+export interface TraceSummary {
+  trace_id: string;
+  root_service: string;
+  root_name: string;
+  start: string;
+  duration_ms: number;
+  spans: number;
+  services: number;
+  errors: number;
+}
+
+export interface Span {
+  service: string;
+  name: string;
+  span_id: string;
+  parent_span_id: string | null;
+  status: string;
+  start_millis: number;
+  duration_ms: number;
+}
+
 export interface GraphNode {
   name: string;
   type: "service" | "resource";
@@ -115,6 +168,18 @@ export const tokenStore = {
   set: (token: string) => localStorage.setItem("traya_token", token),
   clear: () => localStorage.removeItem("traya_token"),
 };
+
+/** Drops empty filters so an unset control never narrows the query. */
+function qs(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
 
 async function get<T>(path: string): Promise<T> {
   const response = await fetch(path, {
@@ -139,8 +204,39 @@ export const api = {
   timeline: (id: string) => get<{ events: TimelineEvent[] }>(`/api/v1/incidents/${id}/timeline`),
   replay: (id: string) => get<Replay>(`/api/v1/incidents/${id}/replay`),
   services: () => get<{ data: ServiceInfo[] }>("/api/v1/services"),
-  changes: (limit = 8) => get<{ data: ChangeEvent[] }>(`/api/v1/changes?limit=${limit}`),
+  changes: (limit = 8, type?: string) =>
+    get<{ data: ChangeEvent[] }>(
+      `/api/v1/changes?limit=${limit}${type ? `&type=${encodeURIComponent(type)}` : ""}`,
+    ),
   dependencies: () => get<{ nodes: GraphNode[]; edges: GraphEdge[] }>("/api/v1/dependencies"),
+  logs: (params: {
+    service?: string;
+    severity?: string;
+    q?: string;
+    from?: string;
+    to?: string;
+    limit?: number;
+  }) => get<{ data: LogEntry[]; window: ExploreWindow }>(`/api/v1/logs${qs(params)}`),
+  settings: () => get<Settings>("/api/v1/settings"),
+  traces: (params: {
+    service?: string;
+    status?: string;
+    min_duration_ms?: number;
+    from?: string;
+    to?: string;
+    limit?: number;
+  }) => get<{ data: TraceSummary[]; window: ExploreWindow }>(`/api/v1/traces${qs(params)}`),
+  trace: (traceId: string) =>
+    get<{ trace_id: string; spans: Span[] }>(`/api/v1/traces/${encodeURIComponent(traceId)}`),
+  metricNames: (service?: string) =>
+    get<{ data: string[] }>(`/api/v1/metrics/names${qs({ service })}`),
+  metricSeries: (params: { name: string; service?: string; from?: string; to?: string }) =>
+    get<{
+      name: string;
+      series: ReplaySeries[];
+      window: ExploreWindow;
+      bucket_seconds: number;
+    }>(`/api/v1/metrics/series${qs(params)}`),
   feedback: async (id: string, verdict: string, comment: string) => {
     const response = await fetch(`/api/v1/incidents/${id}/feedback`, {
       method: "POST",

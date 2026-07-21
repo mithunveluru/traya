@@ -3,12 +3,17 @@ import {
   Activity,
   ChevronsLeft,
   ChevronsRight,
+  GitCommitHorizontal,
   LayoutDashboard,
+  LineChart,
+  ScrollText,
   Search,
   Server,
+  Settings as SettingsIcon,
   Share2,
   Star,
   Waves,
+  Waypoints,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Kbd } from "./ui";
@@ -37,7 +42,15 @@ const NAV: {
     items: [
       { to: "/services", label: "Services", icon: Server },
       { to: "/dependencies", label: "Dependencies", icon: Share2 },
+      { to: "/deployments", label: "Deployments", icon: GitCommitHorizontal },
+      { to: "/metrics", label: "Metrics", icon: LineChart },
+      { to: "/traces", label: "Traces", icon: Waypoints },
+      { to: "/logs", label: "Logs", icon: ScrollText },
     ],
+  },
+  {
+    group: "Workspace",
+    items: [{ to: "/settings", label: "Settings", icon: SettingsIcon }],
   },
 ];
 

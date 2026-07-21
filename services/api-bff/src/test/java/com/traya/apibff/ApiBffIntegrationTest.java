@@ -162,9 +162,73 @@ class ApiBffIntegrationTest {
                     ps.setString(8, "");
                     ps.setString(9, "idem-bff-1");
                 });
+        seedLog("tnt_a", "payment", "ERROR", "pool timeout acquiring connection", "trace-aaa", "idem-log-1");
+        seedLog("tnt_a", "checkout", "INFO", "order accepted", "", "idem-log-2");
+        seedLog("tnt_b", "other", "ERROR", "should never leak across tenants", "", "idem-log-3");
+        // one trace, checkout -> payment, the child errors and is the slow hop
+        seedSpan("tnt_a", "trace-aaa", "span-root", "", "checkout", "GET /pay", "OK", ONSET, 300, "idem-span-1");
+        seedSpan(
+                "tnt_a",
+                "trace-aaa",
+                "span-child",
+                "span-root",
+                "payment",
+                "db.query",
+                "ERROR",
+                ONSET.plusMillis(50),
+                200,
+                "idem-span-2");
+        seedSpan("tnt_b", "trace-bbb", "span-b", "", "other", "GET /x", "OK", ONSET, 10, "idem-span-3");
     }
 
+    private void seedSpan(
+            String tenant,
+            String traceId,
+            String spanId,
+            String parentSpanId,
+            String service,
+            String name,
+            String status,
+            Instant start,
+            long durationMillis,
+            String key) {
+        clickhouse.update(
+                "INSERT INTO spans (tenant_id, service_name, service_version, name, ts, duration_ns,"
+                        + " trace_id, span_id, parent_span_id, status_code, attributes, idempotency_key)"
+                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ps -> {
+                    ps.setString(1, tenant);
+                    ps.setString(2, service);
+                    ps.setString(3, "");
+                    ps.setString(4, name);
+                    ps.setTimestamp(5, Timestamp.from(start));
+                    ps.setLong(6, durationMillis * 1_000_000L);
+                    ps.setString(7, traceId);
+                    ps.setString(8, spanId);
+                    ps.setString(9, parentSpanId);
+                    ps.setString(10, status);
+                    ps.setObject(11, Map.of());
+                    ps.setString(12, key);
+                });
+    }
 
+    private void seedLog(String tenant, String service, String severity, String body, String traceId, String key) {
+        clickhouse.update(
+                "INSERT INTO logs (tenant_id, service_name, service_version, name, severity, ts, body,"
+                        + " attributes, trace_id, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ps -> {
+                    ps.setString(1, tenant);
+                    ps.setString(2, service);
+                    ps.setString(3, "");
+                    ps.setString(4, "app");
+                    ps.setString(5, severity);
+                    ps.setTimestamp(6, Timestamp.from(ONSET));
+                    ps.setString(7, body);
+                    ps.setObject(8, Map.of());
+                    ps.setString(9, traceId);
+                    ps.setString(10, key);
+                });
+    }
 
     private HttpHeaders headers(String tenant, String role) throws Exception {
         HttpHeaders headers = new HttpHeaders();
@@ -237,7 +301,115 @@ class ApiBffIntegrationTest {
         assertThat(get("/api/v1/changes?service=checkout", headers("tnt_a", "viewer"))
                         .path("data"))
                 .isEmpty();
+        assertThat(get("/api/v1/changes?type=deploy", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isNotEmpty();
+        assertThat(get("/api/v1/changes?type=config", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
         assertThat(get("/api/v1/changes", headers("tnt_b", "viewer")).path("data"))
+                .isEmpty();
+    }
+
+    @Test
+    void logsAreSearchableFilterableAndTenantScoped() throws Exception {
+        seed();
+        JsonNode all = get("/api/v1/logs", headers("tnt_a", "viewer")).path("data");
+        assertThat(all.size()).isEqualTo(2);
+
+        JsonNode errors =
+                get("/api/v1/logs?severity=error", headers("tnt_a", "viewer")).path("data");
+        assertThat(errors.size()).isEqualTo(1);
+        JsonNode entry = errors.path(0);
+        assertThat(entry.path("service").asText()).isEqualTo("payment");
+        assertThat(entry.path("body").asText()).contains("pool timeout");
+        assertThat(entry.path("trace_id").asText()).isEqualTo("trace-aaa");
+
+        assertThat(get("/api/v1/logs?service=checkout", headers("tnt_a", "viewer"))
+                        .path("data")
+                        .size())
+                .isEqualTo(1);
+        assertThat(get("/api/v1/logs?q=POOL+TIMEOUT", headers("tnt_a", "viewer"))
+                        .path("data")
+                        .size())
+                .isEqualTo(1);
+        assertThat(get("/api/v1/logs?q=nothing-matches-this", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
+        // a window that predates the seed excludes everything
+        assertThat(get("/api/v1/logs?from=2020-01-01T00:00:00Z&to=2020-01-02T00:00:00Z", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
+        assertThat(get("/api/v1/logs", headers("tnt_b", "viewer")).path("data").size())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void metricNamesAndSeriesAreBucketedAndTenantScoped() throws Exception {
+        seed();
+        JsonNode names =
+                get("/api/v1/metrics/names", headers("tnt_a", "viewer")).path("data");
+        assertThat(names.size()).isEqualTo(1);
+        assertThat(names.path(0).asText()).isEqualTo("db.pool.pending");
+        assertThat(get("/api/v1/metrics/names", headers("tnt_b", "viewer")).path("data"))
+                .isEmpty();
+
+        JsonNode series = get("/api/v1/metrics/series?name=db.pool.pending", headers("tnt_a", "viewer"));
+        assertThat(series.path("bucket_seconds").asLong()).isGreaterThanOrEqualTo(10);
+        JsonNode first = series.path("series").path(0);
+        assertThat(first.path("service").asText()).isEqualTo("payment");
+        JsonNode point = first.path("points").path(0);
+        // [epochMillis, value] — the bucket is a millisecond timestamp, not seconds
+        assertThat(point.path(0).asLong()).isGreaterThan(1_000_000_000_000L);
+        assertThat(point.path(1).asDouble()).isEqualTo(40.0);
+
+        assertThat(get("/api/v1/metrics/series?name=db.pool.pending", headers("tnt_b", "viewer"))
+                        .path("series"))
+                .isEmpty();
+    }
+
+    @Test
+    void tracesAreGroupedFilterableAndTenantScoped() throws Exception {
+        seed();
+        JsonNode traces = get("/api/v1/traces", headers("tnt_a", "viewer")).path("data");
+        assertThat(traces.size()).isEqualTo(1);
+        JsonNode trace = traces.path(0);
+        assertThat(trace.path("trace_id").asText()).isEqualTo("trace-aaa");
+        // earliest span wins the root, and both spans collapse into one trace row
+        assertThat(trace.path("root_service").asText()).isEqualTo("checkout");
+        assertThat(trace.path("spans").asInt()).isEqualTo(2);
+        assertThat(trace.path("services").asInt()).isEqualTo(2);
+        assertThat(trace.path("errors").asInt()).isEqualTo(1);
+        // wall clock across the trace: root starts at 0 and runs 300ms
+        assertThat(trace.path("duration_ms").asLong()).isEqualTo(300);
+
+        assertThat(get("/api/v1/traces?status=error", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isNotEmpty();
+        assertThat(get("/api/v1/traces?service=payment", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isNotEmpty();
+        assertThat(get("/api/v1/traces?service=nonexistent", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
+        assertThat(get("/api/v1/traces?min_duration_ms=1000", headers("tnt_a", "viewer"))
+                        .path("data"))
+                .isEmpty();
+        assertThat(get("/api/v1/traces", headers("tnt_b", "viewer"))
+                        .path("data")
+                        .path(0)
+                        .path("trace_id")
+                        .asText())
+                .isEqualTo("trace-bbb");
+
+        JsonNode spans =
+                get("/api/v1/traces/trace-aaa", headers("tnt_a", "viewer")).path("spans");
+        assertThat(spans.size()).isEqualTo(2);
+        assertThat(spans.path(0).path("parent_span_id").isNull()).isTrue();
+        assertThat(spans.path(1).path("parent_span_id").asText()).isEqualTo("span-root");
+        assertThat(spans.path(1).path("duration_ms").asLong()).isEqualTo(200);
+        // a trace belonging to another tenant is not readable by id
+        assertThat(get("/api/v1/traces/trace-bbb", headers("tnt_a", "viewer")).path("spans"))
                 .isEmpty();
     }
 

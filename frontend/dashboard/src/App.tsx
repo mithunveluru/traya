@@ -11,6 +11,11 @@ import Dashboard from "./pages/Dashboard";
 import Incidents from "./pages/Incidents";
 import Services from "./pages/Services";
 import Dependencies from "./pages/Dependencies";
+import Deployments from "./pages/Deployments";
+import Logs from "./pages/Logs";
+import Metrics from "./pages/Metrics";
+import Traces from "./pages/Traces";
+import Settings from "./pages/Settings";
 import IncidentDetail from "./pages/IncidentDetail";
 
 function SignIn({ onSet }: { onSet: () => void }) {
@@ -138,6 +143,12 @@ export default function App() {
               <Route path="/incidents" element={<Incidents />} />
               <Route path="/services" element={<Services />} />
               <Route path="/dependencies" element={<Dependencies />} />
+              <Route path="/deployments" element={<Deployments />} />
+              <Route path="/logs" element={<Logs />} />
+              <Route path="/metrics" element={<Metrics />} />
+              <Route path="/traces" element={<Traces />} />
+              <Route path="/traces/:traceId" element={<Traces />} />
+              <Route path="/settings" element={<Settings />} />
               <Route path="/incidents/:id" element={<IncidentDetail />} />
               <Route path="/incidents/:id/rca" element={<IncidentDetail />} />
               <Route path="/incidents/:id/replay" element={<IncidentDetail />} />
