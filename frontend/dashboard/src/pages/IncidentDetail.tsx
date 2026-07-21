@@ -41,7 +41,11 @@ export default function IncidentDetail() {
   const [error, setError] = useState<string | null>(null);
   const { isFavourite, toggle } = useFavourites();
 
-  const tab = pathname.endsWith("/rca") ? "rca" : pathname.endsWith("/replay") ? "replay" : "overview";
+  const tab = pathname.endsWith("/rca")
+    ? "rca"
+    : pathname.endsWith("/replay")
+      ? "replay"
+      : "overview";
 
   useEffect(() => {
     if (!id) return;
@@ -107,7 +111,10 @@ export default function IncidentDetail() {
             </h1>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {incident.affected_services.map((service) => (
-                <span key={service.name} className="flex items-center gap-1.5 text-[13px] text-ink-2">
+                <span
+                  key={service.name}
+                  className="flex items-center gap-1.5 text-[13px] text-ink-2"
+                >
                   {service.name}
                   <RoleTag role={service.role} />
                 </span>
@@ -156,7 +163,10 @@ export default function IncidentDetail() {
                   <ConfidenceRing value={analysis.confidence} label={analysis.confidenceLabel} />
                 </div>
                 <div className="mt-4 flex gap-4 border-t border-hairline pt-4 text-[13px]">
-                  <Link to={`/incidents/${id}/rca`} className="font-medium text-brand hover:underline">
+                  <Link
+                    to={`/incidents/${id}/rca`}
+                    className="font-medium text-brand hover:underline"
+                  >
                     See the ranked analysis →
                   </Link>
                   <Link to={`/incidents/${id}/replay`} className="text-ink-2 hover:text-ink">
@@ -179,7 +189,10 @@ export default function IncidentDetail() {
                 {timeline.map((event, i) => (
                   <li key={event.seq} className="relative flex gap-4 px-5 py-3">
                     {i < timeline.length - 1 && (
-                      <span className="absolute left-[26px] top-9 h-full w-px bg-hairline" aria-hidden />
+                      <span
+                        className="absolute left-[26px] top-9 h-full w-px bg-hairline"
+                        aria-hidden
+                      />
                     )}
                     <span className="relative z-10 mt-1 flex h-2.5 w-2.5 shrink-0 rounded-full bg-surface ring-2 ring-brand" />
                     <span className="w-20 shrink-0 font-mono text-[12px] text-ink-3 tnum">
@@ -293,7 +306,9 @@ function RootCause({ incident }: { incident: Detail }) {
       <Section title="Was this correct?" hint="calibrates future confidence">
         <Card className="p-5">
           {sent ? (
-            <p className="text-[13px] text-ink-2">Recorded “{sent}”. Thanks — this feeds the calibration corpus.</p>
+            <p className="text-[13px] text-ink-2">
+              Recorded “{sent}”. Thanks — this feeds the calibration corpus.
+            </p>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {VERDICTS.map(([verdict, label]) => (

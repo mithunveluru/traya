@@ -37,7 +37,11 @@ function ServiceNode({ data }: NodeProps) {
           : "border-hairline shadow-[var(--shadow-raise)] hover:shadow-[var(--shadow-hover)]"
       } ${dimmed ? "opacity-35" : "opacity-100"}`}
     >
-      <Handle type="target" position={Position.Left} className="!h-1.5 !w-1.5 !border-0 !bg-hairline-strong" />
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!h-1.5 !w-1.5 !border-0 !bg-hairline-strong"
+      />
       <div className="flex items-center gap-2">
         <Icon size={14} className={kind === "resource" ? "text-infra" : "text-ink-3"} />
         <span className="text-[13px] font-medium text-ink">{label}</span>
@@ -57,7 +61,11 @@ function ServiceNode({ data }: NodeProps) {
           {tone === "crit" ? "unhealthy" : "degraded"}
         </div>
       )}
-      <Handle type="source" position={Position.Right} className="!h-1.5 !w-1.5 !border-0 !bg-hairline-strong" />
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!h-1.5 !w-1.5 !border-0 !bg-hairline-strong"
+      />
     </div>
   );
 }
@@ -107,7 +115,8 @@ export default function Dependencies() {
     }));
     const edges: Edge[] = graph.edges.map((edge) => {
       const failing = edge.errorRate > 0.01;
-      const related = !neighbourhood || (neighbourhood.has(edge.caller) && neighbourhood.has(edge.callee));
+      const related =
+        !neighbourhood || (neighbourhood.has(edge.caller) && neighbourhood.has(edge.callee));
       return {
         id: `${edge.caller}->${edge.callee}`,
         source: edge.caller,

@@ -54,7 +54,8 @@ export default function Dashboard() {
       ? "All services healthy — no open incidents."
       : [
           open.length > 0 && `${open.length} open incident${open.length > 1 ? "s" : ""}`,
-          unhealthy.length > 0 && `${unhealthy.length} service${unhealthy.length > 1 ? "s" : ""} degraded`,
+          unhealthy.length > 0 &&
+            `${unhealthy.length} service${unhealthy.length > 1 ? "s" : ""} degraded`,
         ]
           .filter(Boolean)
           .join(" · ");
