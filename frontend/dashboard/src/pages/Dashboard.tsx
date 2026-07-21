@@ -25,6 +25,7 @@ export default function Dashboard() {
   const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
   const [services, setServices] = useState<ServiceInfo[] | null>(null);
   const [changes, setChanges] = useState<ChangeEvent[]>([]);
+  const [changesFailed, setChangesFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { tick } = useIncidentStream();
 
@@ -38,8 +39,12 @@ export default function Dashboard() {
       .catch((e) => setError(String(e)));
     api
       .changes(6)
-      .then((c) => setChanges(c.data))
-      .catch(() => setChanges([]));
+      .then((c) => {
+        setChanges(c.data);
+        setChangesFailed(false);
+      })
+      // a failed fetch is not "no deployments recorded"
+      .catch(() => setChangesFailed(true));
   }, [tick]);
 
   if (error) return <ErrorState>{error}</ErrorState>;
@@ -132,7 +137,9 @@ export default function Dashboard() {
         </Section>
 
         <Section title="Recent changes" hint="correlated against every incident">
-          {loading ? (
+          {changesFailed ? (
+            <ErrorState>Couldn’t load recent changes.</ErrorState>
+          ) : loading ? (
             <CardSkeleton height={180} />
           ) : changes.length === 0 ? (
             <EmptyState

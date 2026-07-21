@@ -13,7 +13,15 @@ import {
 } from "@xyflow/react";
 import { Database, Server, Share2 } from "lucide-react";
 import { api, type GraphEdge, type GraphNode } from "../api";
-import { Card, CardSkeleton, EmptyState, HealthDot, PageHeader, Section } from "../components/ui";
+import {
+  Card,
+  CardSkeleton,
+  EmptyState,
+  ErrorState,
+  HealthDot,
+  PageHeader,
+  Section,
+} from "../components/ui";
 import { layerLayout } from "../lib/graphLayout";
 import { color, healthColor, healthTone } from "../lib/theme";
 
@@ -79,13 +87,15 @@ const nodeTypes = { service: ServiceNode };
  */
 export default function Dependencies() {
   const [graph, setGraph] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
+    // a failed fetch must not masquerade as an empty topology
     api
       .dependencies()
       .then(setGraph)
-      .catch(() => setGraph({ nodes: [], edges: [] }));
+      .catch(() => setFailed(true));
   }, []);
 
   const neighbourhood = useMemo(() => {
@@ -136,6 +146,18 @@ export default function Dependencies() {
     });
     return { nodes, edges };
   }, [graph, selected, neighbourhood]);
+
+  if (failed) {
+    return (
+      <div className="rise">
+        <PageHeader title="Dependencies" />
+        <ErrorState>
+          Couldn’t reach the dependency graph — the intelligence service may be down. This is not
+          the same as an empty topology.
+        </ErrorState>
+      </div>
+    );
+  }
 
   if (!graph) {
     return (
