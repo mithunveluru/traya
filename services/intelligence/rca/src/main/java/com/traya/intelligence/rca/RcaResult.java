@@ -15,7 +15,8 @@ public record RcaResult(
         String confidenceLabel,
         boolean competingHypotheses,
         List<RankedCandidate> candidates,
-        List<Evidence> negativeEvidence) {
+        List<Evidence> negativeEvidence,
+        List<String> degradedSources) {
 
     public record RankedCandidate(ScoredCandidate scored, double normalizedScore) {}
 }

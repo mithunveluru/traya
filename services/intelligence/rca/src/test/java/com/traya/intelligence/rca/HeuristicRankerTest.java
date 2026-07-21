@@ -22,7 +22,14 @@ class HeuristicRankerTest {
     }
 
     private static CorrelationResult result(ScoredCandidate... candidates) {
-        return new CorrelationResult(SYMPTOM, 900_000, List.of(candidates), List.of());
+        return new CorrelationResult(SYMPTOM, 900_000, List.of(candidates), List.of(), List.of());
+    }
+
+    @Test
+    void degradedSourcesTravelFromCorrelationToRca() {
+        CorrelationResult degraded = new CorrelationResult(
+                SYMPTOM, 900_000, List.of(scored("payment", "pool", 0.8)), List.of(), List.of("trace store"));
+        assertThat(new HeuristicRanker().rank(degraded).degradedSources()).containsExactly("trace store");
     }
 
     @Test

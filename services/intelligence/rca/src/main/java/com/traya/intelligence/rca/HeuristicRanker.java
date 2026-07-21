@@ -23,7 +23,14 @@ public final class HeuristicRanker implements RootCauseRanker {
         List<ScoredCandidate> scored = correlation.candidates();
         if (scored.isEmpty()) {
             return new RcaResult(
-                    ENGINE_VERSION, "no hypothesis", 0, "None", false, List.of(), correlation.negativeEvidence());
+                    ENGINE_VERSION,
+                    "no hypothesis",
+                    0,
+                    "None",
+                    false,
+                    List.of(),
+                    correlation.negativeEvidence(),
+                    correlation.degradedSources());
         }
         double top = scored.get(0).score();
         // candidates on the top candidate's own service corroborate one hypothesis
@@ -50,7 +57,8 @@ public final class HeuristicRanker implements RootCauseRanker {
                 label(confidence, competing),
                 competing,
                 ranked,
-                correlation.negativeEvidence());
+                correlation.negativeEvidence(),
+                correlation.degradedSources());
     }
 
     private static String label(double confidence, boolean competing) {

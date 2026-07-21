@@ -3,6 +3,7 @@ package com.traya.intelligence.correlation;
 import com.traya.intelligence.dependency.DependencyGraph;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -52,15 +53,18 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     @Override
     public CorrelationResult correlate(Symptom symptom) {
         Set<String> closure = closure(symptom);
+        // ordered + deduped: the same source read in two passes must appear once
+        Set<String> degraded = new LinkedHashSet<>();
         long lookback = lookbackMillis;
-        List<Candidate> candidates = gather(symptom, closure, lookback);
+        List<Candidate> candidates = gather(symptom, closure, lookback, degraded);
         if (candidates.isEmpty() && extendedLookbackMillis > lookback) {
             // adaptive window: a quiet blast radius earns a longer look back
             lookback = extendedLookbackMillis;
-            candidates = gather(symptom, closure, lookback);
+            candidates = gather(symptom, closure, lookback, degraded);
         }
         List<ScoredCandidate> scored = scorer.score(symptom, candidates, graph, settleMillis);
-        return new CorrelationResult(symptom, lookback, scored, negativeEvidence(symptom, lookback));
+        return new CorrelationResult(
+                symptom, lookback, scored, negativeEvidence(symptom, lookback, degraded), List.copyOf(degraded));
     }
 
     private Set<String> closure(Symptom symptom) {
@@ -74,22 +78,24 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     private static final System.Logger LOG = System.getLogger(DefaultCorrelationEngine.class.getName());
 
     /** §8: a store outage degrades analysis to "score on present evidence", it never fails it. */
-    private static <T> List<T> presentEvidence(String source, java.util.function.Supplier<List<T>> read) {
+    private static <T> List<T> presentEvidence(
+            String source, Set<String> degraded, java.util.function.Supplier<List<T>> read) {
         try {
             return read.get();
         } catch (RuntimeException e) {
             LOG.log(System.Logger.Level.WARNING, "{0} unavailable, correlating without it: {1}", source, e.toString());
+            degraded.add(source);
             return List.of();
         }
     }
 
-    private List<Candidate> gather(Symptom symptom, Set<String> closure, long lookback) {
+    private List<Candidate> gather(Symptom symptom, Set<String> closure, long lookback, Set<String> degraded) {
         long from = symptom.onsetMillis() - lookback;
         long to = symptom.onsetMillis() + settleMillis;
         List<Candidate> candidates = new ArrayList<>();
 
-        for (var change :
-                presentEvidence("change log", () -> changes.changesBetween(symptom.tenantId(), closure, from, to))) {
+        for (var change : presentEvidence(
+                "change log", degraded, () -> changes.changesBetween(symptom.tenantId(), closure, from, to))) {
             Candidate.Type type = "infra".equals(change.eventType()) ? Candidate.Type.INFRA : Candidate.Type.CHANGE;
             String description = change.eventType()
                     + (change.version() == null ? "" : " " + change.version())
@@ -100,6 +106,7 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
 
         for (var stat : presentEvidence(
                 "metric windows",
+                degraded,
                 () -> series.seriesStats(
                         symptom.tenantId(), closure, symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS, lookback))) {
             boolean isSymptomItself = stat.service().equals(symptom.service())
@@ -115,8 +122,8 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
             }
         }
 
-        for (var group :
-                presentEvidence("trace store", () -> errorSpans.errorSpans(symptom.tenantId(), closure, from, to))) {
+        for (var group : presentEvidence(
+                "trace store", degraded, () -> errorSpans.errorSpans(symptom.tenantId(), closure, from, to))) {
             candidates.add(new Candidate(
                     Candidate.Type.TRACE,
                     group.service(),
@@ -131,10 +138,11 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     }
 
     /** Saturation metrics that stayed normal on the symptom service rule out resource exhaustion. */
-    private List<Evidence> negativeEvidence(Symptom symptom, long lookback) {
+    private List<Evidence> negativeEvidence(Symptom symptom, long lookback, Set<String> degraded) {
         List<Evidence> negatives = new ArrayList<>();
         for (var stat : presentEvidence(
                 "metric windows",
+                degraded,
                 () -> series.seriesStats(
                         symptom.tenantId(),
                         Set.of(symptom.service()),

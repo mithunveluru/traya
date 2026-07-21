@@ -27,6 +27,8 @@ import org.apache.kafka.common.errors.WakeupException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.health.Health;
+import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -39,7 +41,7 @@ import org.springframework.stereotype.Component;
  * persistence — an intelligence outage delays RCA, never loses it.
  */
 @Component
-class IncidentAnalyzer implements SmartLifecycle, Runnable {
+class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentAnalyzer.class);
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -53,7 +55,9 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
     private final JdbcTemplate jdbc;
     private final com.traya.intelligence.incident.IncidentPublisher publisher;
     private final Counter analyses;
+    private final Counter skipped;
     private final Timer analysisTimer;
+    private final MeterRegistry meterRegistry;
     private final Thread thread = new Thread(this, "incident-analyzer");
     private volatile boolean running;
 
@@ -90,7 +94,9 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
                 org.apache.kafka.common.serialization.ByteArrayDeserializer.class,
                 ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG,
                 org.apache.kafka.common.serialization.ByteArrayDeserializer.class));
+        this.meterRegistry = meterRegistry;
         this.analyses = Counter.builder("traya_rca_analyses_total").register(meterRegistry);
+        this.skipped = Counter.builder("traya_rca_analyses_skipped_total").register(meterRegistry);
         this.analysisTimer = Timer.builder("traya_rca_analysis_seconds").register(meterRegistry);
     }
 
@@ -141,18 +147,32 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
         if (event.getKind() != IncidentEventKind.OPENED && event.getKind() != IncidentEventKind.UPDATED) {
             return;
         }
-        Symptom symptom = symptomFor(event);
-        if (symptom == null) {
-            return;
+        try {
+            Symptom symptom = symptomFor(event);
+            if (symptom == null) {
+                return;
+            }
+            String incidentId = event.getIncidentId().toString();
+            jdbc.update(
+                    "UPDATE incidents SET status = 'correlating', updated_at = now()"
+                            + " WHERE id = ? AND status IN ('open', 'analyzed')",
+                    incidentId);
+            RcaResult rca = analysisTimer.record(() -> ranker.rank(engine.correlate(symptom)));
+            persist(incidentId, symptom.tenantId(), rca);
+            analyses.increment();
+            for (String source : rca.degradedSources()) {
+                meterRegistry
+                        .counter("traya_correlation_degraded_total", "source", source)
+                        .increment();
+            }
+        } catch (org.springframework.dao.DataAccessException storeFailure) {
+            // transient: propagate so the whole batch replays, offsets uncommitted
+            throw storeFailure;
+        } catch (RuntimeException failed) {
+            // bad data must not kill the loop: skip this one, keep analysing the rest
+            skipped.increment();
+            log.error("analysis failed for {}, skipping", event.getIncidentId(), failed);
         }
-        String incidentId = event.getIncidentId().toString();
-        jdbc.update(
-                "UPDATE incidents SET status = 'correlating', updated_at = now()"
-                        + " WHERE id = ? AND status IN ('open', 'analyzed')",
-                incidentId);
-        RcaResult rca = analysisTimer.record(() -> ranker.rank(engine.correlate(symptom)));
-        persist(incidentId, symptom.tenantId(), rca);
-        analyses.increment();
     }
 
     /**
@@ -286,7 +306,16 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable {
     @Override
     public void start() {
         running = true;
+        thread.setUncaughtExceptionHandler((t, e) -> log.error("consumer thread {} died", t.getName(), e));
         thread.start();
+    }
+
+    /** A dead consumer means RCA silently stopped; readiness must reflect that. */
+    @Override
+    public Health health() {
+        return running && !thread.isAlive()
+                ? Health.down().withDetail("thread", thread.getName()).build()
+                : Health.up().build();
     }
 
     @Override

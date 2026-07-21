@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ChevronLeft, Star } from "lucide-react";
+import { AlertTriangle, ChevronLeft, Star } from "lucide-react";
 import { api, type IncidentDetail as Detail, type TimelineEvent, type Replay } from "../api";
 import {
   Button,
@@ -37,7 +37,9 @@ export default function IncidentDetail() {
   const { pathname } = useLocation();
   const [incident, setIncident] = useState<Detail | null>(null);
   const [timeline, setTimeline] = useState<TimelineEvent[]>([]);
+  const [timelineFailed, setTimelineFailed] = useState(false);
   const [replay, setReplay] = useState<Replay | null>(null);
+  const [replayFailed, setReplayFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { isFavourite, toggle } = useFavourites();
 
@@ -59,17 +61,18 @@ export default function IncidentDetail() {
     api
       .timeline(id)
       .then((r) => setTimeline(r.events))
-      .catch(() => {});
+      .catch(() => setTimelineFailed(true));
   }, [id]);
 
   useEffect(() => {
-    if (tab === "replay" && id && !replay) {
+    if (tab === "replay" && id && !replay && !replayFailed) {
+      // a fetch failure is not "no telemetry in this window"
       api
         .replay(id)
         .then(setReplay)
-        .catch(() => setReplay({ incident_id: id, series: [], events: [] }));
+        .catch(() => setReplayFailed(true));
     }
-  }, [tab, id, replay]);
+  }, [tab, id, replay, replayFailed]);
 
   if (error) return <ErrorState>{error}</ErrorState>;
 
@@ -141,6 +144,17 @@ export default function IncidentDetail() {
         ]}
       />
 
+      {analysis?.degradedSources && analysis.degradedSources.length > 0 && (
+        <Card className="mt-5 flex items-start gap-3 p-4">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warn" />
+          <p className="text-[13px] leading-relaxed text-ink-2">
+            This analysis ran while {analysis.degradedSources.join(", ")}{" "}
+            {analysis.degradedSources.length > 1 ? "were" : "was"} unavailable. The confidence below
+            is based on partial evidence — treat it as a floor, not a verdict.
+          </p>
+        </Card>
+      )}
+
       {tab === "overview" && (
         <>
           <Section title="Conclusion">
@@ -184,31 +198,35 @@ export default function IncidentDetail() {
           </Section>
 
           <Section title="Timeline" hint={`${timeline.length} events`}>
-            <Card className="overflow-hidden">
-              <ol className="relative">
-                {timeline.map((event, i) => (
-                  <li key={event.seq} className="relative flex gap-4 px-5 py-3">
-                    {i < timeline.length - 1 && (
-                      <span
-                        className="absolute left-[26px] top-9 h-full w-px bg-hairline"
-                        aria-hidden
-                      />
-                    )}
-                    <span className="relative z-10 mt-1 flex h-2.5 w-2.5 shrink-0 rounded-full bg-surface ring-2 ring-brand" />
-                    <span className="w-20 shrink-0 font-mono text-[12px] text-ink-3 tnum">
-                      {shortTime(event.ts)}
-                    </span>
-                    <span className="w-20 shrink-0 text-[12px] capitalize text-ink-3">
-                      {event.type}
-                    </span>
-                    <span className="w-28 shrink-0 truncate text-[13px] text-ink-2">
-                      {event.service ?? "—"}
-                    </span>
-                    <span className="text-[13px] text-ink">{event.detail}</span>
-                  </li>
-                ))}
-              </ol>
-            </Card>
+            {timelineFailed ? (
+              <ErrorState>Couldn’t load the incident timeline.</ErrorState>
+            ) : (
+              <Card className="overflow-hidden">
+                <ol className="relative">
+                  {timeline.map((event, i) => (
+                    <li key={event.seq} className="relative flex gap-4 px-5 py-3">
+                      {i < timeline.length - 1 && (
+                        <span
+                          className="absolute left-[26px] top-9 h-full w-px bg-hairline"
+                          aria-hidden
+                        />
+                      )}
+                      <span className="relative z-10 mt-1 flex h-2.5 w-2.5 shrink-0 rounded-full bg-surface ring-2 ring-brand" />
+                      <span className="w-20 shrink-0 font-mono text-[12px] text-ink-3 tnum">
+                        {shortTime(event.ts)}
+                      </span>
+                      <span className="w-20 shrink-0 text-[12px] capitalize text-ink-3">
+                        {event.type}
+                      </span>
+                      <span className="w-28 shrink-0 truncate text-[13px] text-ink-2">
+                        {event.service ?? "—"}
+                      </span>
+                      <span className="text-[13px] text-ink">{event.detail}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            )}
           </Section>
         </>
       )}
@@ -216,7 +234,12 @@ export default function IncidentDetail() {
       {tab === "rca" && <RootCause incident={incident} />}
 
       {tab === "replay" &&
-        (replay === null ? (
+        (replayFailed ? (
+          <ErrorState>
+            Couldn’t load the replay — the telemetry store may be unavailable. This is not the same
+            as an empty window.
+          </ErrorState>
+        ) : replay === null ? (
           <CardSkeleton height={380} />
         ) : replay.series.length === 0 ? (
           <EmptyState

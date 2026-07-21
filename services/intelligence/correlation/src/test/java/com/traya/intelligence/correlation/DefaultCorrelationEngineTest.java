@@ -90,6 +90,25 @@ class DefaultCorrelationEngineTest {
     }
 
     @Test
+    void aFailingSourceIsNamedInDegradedSourcesButDoesNotFailAnalysis() {
+        ErrorSpanSource down = (tenant, services, from, to) -> {
+            throw new RuntimeException("clickhouse unavailable");
+        };
+        CorrelationResult result = engine(CHANGES, SERIES, down).correlate(SYMPTOM);
+
+        // analysis still succeeds on the surviving sources
+        assertThat(result.candidates()).isNotEmpty();
+        // but records honestly that the trace store was not seen
+        assertThat(result.degradedSources()).containsExactly("trace store");
+    }
+
+    @Test
+    void completeAnalysisReportsNoDegradedSources() {
+        assertThat(engine(CHANGES, SERIES, SPANS).correlate(SYMPTOM).degradedSources())
+                .isEmpty();
+    }
+
+    @Test
     void infraEventsBecomeInfraCandidates() {
         ChangeEventSource infra = (tenant, services, from, to) ->
                 List.of(new ChangeEventSource.ChangeEvent("payment", "infra", null, ONSET - 60_000, "evt_2"));

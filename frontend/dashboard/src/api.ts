@@ -47,6 +47,8 @@ export interface Analysis {
   competingHypotheses: boolean;
   candidates: RankedCandidate[];
   negativeEvidence: Evidence[];
+  // evidence sources that were unavailable when this ran; empty when complete
+  degradedSources?: string[];
 }
 
 export interface IncidentDetail extends IncidentSummary {
