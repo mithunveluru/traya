@@ -36,6 +36,7 @@ class ChangeController {
     Map<String, Object> list(
             Authentication auth,
             @RequestParam(required = false) String service,
+            @RequestParam(required = false) String type,
             @RequestParam(required = false) String since,
             @RequestParam(defaultValue = "20") int limit) {
         String tenant = AuthContext.tenant(auth);
@@ -45,6 +46,10 @@ class ChangeController {
         if (service != null) {
             where.append(" AND s.name = ?");
             args.add(service);
+        }
+        if (type != null) {
+            where.append(" AND e.event_type = ?");
+            args.add(type);
         }
         if (since != null) {
             where.append(" AND e.occurred_at >= ?");
