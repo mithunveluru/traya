@@ -1,15 +1,17 @@
 #!/bin/sh
+reject() {
+  echo "commit-msg: $1" >&2
+  exit 1
+}
+
 subject=$(head -1 "$1")
-words=$(echo "$subject" | wc -w)
-if [ "$words" -gt 7 ]; then
-  echo "commit-msg: subject must be 7 words or fewer" >&2
-  exit 1
+[ "$(echo "$subject" | wc -w)" -le 7 ] || reject "subject must be 7 words or fewer"
+if echo "$subject" | LC_ALL=C grep -q '[^a-z0-9 ]'; then
+  reject "lowercase letters numbers and spaces only"
 fi
-if echo "$subject" | grep -q '[.:;,!?]'; then
-  echo "commit-msg: no punctuation in the subject" >&2
-  exit 1
+if tail -n +2 "$1" | grep -v '^#' | grep -q '[^[:space:]]'; then
+  reject "subject line only with no body"
 fi
-if grep -qiE '^(co-authored-by|generated-by):' "$1"; then
-  echo "commit-msg: no attribution trailers in commit messages" >&2
-  exit 1
+if echo "$subject" | grep -qiwE 'ai|claude|anthropic|agents?|assistants?|copilot|chatgpt|gpt|llm|generated|generation'; then
+  reject "describe the change and not the tools"
 fi
