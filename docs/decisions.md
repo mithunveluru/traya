@@ -31,3 +31,7 @@ RCAEval is pinned to Zenodo record `14590730`, which is what the general record 
 ## D6 Heavy runs happen on GitHub Actions
 
 The full stack plus the OpenTelemetry Demo needs more memory and disk than the development machine has free. Unit tests run locally; full replays, chaos runs and the live demo run in workflows, which also makes the numbers rerunnable by anyone.
+
+## D7. Testcontainers 1.21.4
+
+Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
