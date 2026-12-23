@@ -3,6 +3,8 @@ package com.traya.intelligence.registry;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.HexFormat;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,10 +19,12 @@ import org.springframework.stereotype.Component;
 public class ServiceRegistry {
 
     private final JdbcTemplate jdbc;
+    private final Clock clock;
     private final ConcurrentHashMap<String, String> ids = new ConcurrentHashMap<>();
 
-    ServiceRegistry(JdbcTemplate jdbc) {
+    ServiceRegistry(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     /**
@@ -30,12 +34,18 @@ public class ServiceRegistry {
      */
     public String ensureService(String tenantId, String serviceName) {
         return ids.computeIfAbsent(tenantId + "\0" + serviceName, key -> {
-            jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", tenantId, tenantId);
+            Timestamp now = Timestamp.from(clock.instant());
             jdbc.update(
-                    "INSERT INTO services (id, tenant_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                    "INSERT INTO tenants (id, name, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                    tenantId,
+                    tenantId,
+                    now);
+            jdbc.update(
+                    "INSERT INTO services (id, tenant_id, name, created_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING",
                     serviceId(tenantId, serviceName),
                     tenantId,
-                    serviceName);
+                    serviceName,
+                    now);
             return jdbc.queryForObject(
                     "SELECT id FROM services WHERE tenant_id = ? AND name = ? AND environment = 'default'",
                     String.class,

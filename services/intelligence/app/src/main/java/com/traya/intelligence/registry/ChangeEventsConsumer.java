@@ -7,6 +7,7 @@ import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
@@ -41,6 +42,7 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable, HealthIndicator 
     private final KafkaAvroDeserializer deserializer;
     private final ServiceRegistry registry;
     private final JdbcTemplate jdbc;
+    private final Clock clock;
     private final Counter stored;
     private final Counter skipped;
     private final Thread thread = new Thread(this, "change-events");
@@ -51,9 +53,11 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable, HealthIndicator 
             @Value("${traya.schema-registry.url}") String schemaRegistryUrl,
             ServiceRegistry registry,
             JdbcTemplate jdbc,
+            Clock clock,
             MeterRegistry meterRegistry) {
         this.registry = registry;
         this.jdbc = jdbc;
+        this.clock = clock;
         this.deserializer = new KafkaAvroDeserializer();
         this.deserializer.configure(
                 Map.of(
@@ -132,7 +136,7 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable, HealthIndicator 
             String idempotencyKey = event.getIdempotencyKey().toString();
             int inserted = jdbc.update(
                     "INSERT INTO events (id, tenant_id, service_id, event_type, version, payload, occurred_at,"
-                            + " idempotency_key) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?)"
+                            + " idempotency_key, created_at) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)"
                             + " ON CONFLICT (idempotency_key) DO NOTHING",
                     ChangeEvents.idFor(idempotencyKey),
                     tenantId,
@@ -141,7 +145,8 @@ class ChangeEventsConsumer implements SmartLifecycle, Runnable, HealthIndicator 
                     event.getVersion() == null ? null : event.getVersion().toString(),
                     payloadJson(event),
                     new Timestamp(event.getOccurredAtEpochMillis()),
-                    idempotencyKey);
+                    idempotencyKey,
+                    Timestamp.from(clock.instant()));
             if (inserted > 0) {
                 stored.increment();
             }

@@ -6,6 +6,7 @@ import com.traya.intelligence.detection.RuleSet;
 import com.traya.intelligence.detection.SeriesState;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -36,6 +37,7 @@ class DetectionLoop {
     private final SeriesStatsSource series;
     private final RuleSet rules;
     private final IncidentService incidents;
+    private final Clock clock;
     private final Map<String, SeriesState> states = new HashMap<>();
     private final Map<String, Long> lastSeen = new HashMap<>();
     private final List<PendingBreach> pending = new ArrayList<>();
@@ -47,19 +49,21 @@ class DetectionLoop {
             SeriesStatsSource series,
             RuleSet rules,
             IncidentService incidents,
+            Clock clock,
             MeterRegistry meterRegistry) {
         this.catalog = catalog;
         this.series = series;
         this.rules = rules;
         this.incidents = incidents;
+        this.clock = clock;
         this.breaches = Counter.builder("traya_detection_breaches_total").register(meterRegistry);
         this.failures = Counter.builder("traya_detection_failures_total").register(meterRegistry);
         meterRegistry.gauge("traya_detection_tracked_series", states, Map::size);
     }
 
-    @Scheduled(fixedDelayString = "${traya.detection.interval-ms:15000}")
+    @Scheduled(fixedDelayString = "#{@clockWiring.realMillis(${traya.detection.interval-ms:15000})}")
     synchronized void tick() {
-        long now = System.currentTimeMillis();
+        long now = clock.millis();
         retryPending();
         Map<String, Set<String>> tenants;
         try {

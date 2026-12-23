@@ -1,6 +1,8 @@
 package com.traya.intelligence.rca;
 
 import com.traya.intelligence.AuthContext;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -25,9 +27,11 @@ class RcaFeedbackController {
     record FeedbackRequest(String verdict, String comment, String createdBy) {}
 
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
-    RcaFeedbackController(JdbcTemplate jdbc) {
+    RcaFeedbackController(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @PostMapping("/api/v1/incidents/{id}/feedback")
@@ -46,13 +50,14 @@ class RcaFeedbackController {
             return ResponseEntity.notFound().build();
         }
         jdbc.update(
-                "INSERT INTO rca_feedback (incident_id, analysis_id, verdict, comment, created_by)"
-                        + " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO rca_feedback (incident_id, analysis_id, verdict, comment, created_by, created_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?)",
                 id,
                 analyses.get(0),
                 request.verdict(),
                 request.comment(),
-                request.createdBy() == null ? "anonymous" : request.createdBy());
+                request.createdBy() == null ? "anonymous" : request.createdBy(),
+                Timestamp.from(clock.instant()));
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 }

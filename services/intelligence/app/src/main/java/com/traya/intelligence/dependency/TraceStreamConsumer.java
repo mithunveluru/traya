@@ -6,6 +6,7 @@ import io.confluent.kafka.serializers.KafkaAvroDeserializer;
 import io.confluent.kafka.serializers.KafkaAvroDeserializerConfig;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable, HealthIndicator {
     private final TraceEdgeExtractor extractor;
     private final DependencyGraph graph;
     private final com.traya.intelligence.registry.ServiceRegistry registry;
+    private final Clock clock;
     private final Counter observed;
     private final Counter skipped;
     private final Thread thread = new Thread(this, "dependency-traces");
@@ -52,10 +54,12 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable, HealthIndicator {
             TraceEdgeExtractor extractor,
             DependencyGraph graph,
             com.traya.intelligence.registry.ServiceRegistry registry,
+            Clock clock,
             MeterRegistry meterRegistry) {
         this.extractor = extractor;
         this.graph = graph;
         this.registry = registry;
+        this.clock = clock;
         this.deserializer = new KafkaAvroDeserializer();
         this.deserializer.configure(
                 Map.of(
@@ -123,7 +127,7 @@ class TraceStreamConsumer implements SmartLifecycle, Runnable, HealthIndicator {
     }
 
     private void maintain() {
-        long now = System.currentTimeMillis();
+        long now = clock.millis();
         if (now - lastMaintenanceMillis >= MAINTENANCE_INTERVAL_MILLIS) {
             extractor.flush(now);
             graph.prune(now);

@@ -16,6 +16,10 @@ The running intelligence service: schedules detection, stores incidents and cons
 - Every analysis is a new versioned row
 - Tenant comes from the forwarded JWT on every endpoint
 - The dependency graph is rebuilt by replaying traces from the start on every boot
+- Every time that is stored or compared comes from the injected `java.time.Clock`, never `System.currentTimeMillis()`, SQL `now()` or a column default
+- `TRAYA_CLOCK_REAL_START_MS`, `TRAYA_CLOCK_SIM_START_MS` and `TRAYA_CLOCK_SPEED` run that clock from a simulated start for replay; set all three or none
+- `@Scheduled` intervals are in clock time and go through `clockWiring.realMillis`; callers do not divide them by the speed
+- Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
 
 ## Work Guidance
 
