@@ -1,5 +1,6 @@
 package com.traya.intelligence.incident;
 
+import com.traya.intelligence.correlation.ClickHouseSpanSeriesSource;
 import com.traya.intelligence.correlation.SeriesStatsSource;
 import com.traya.intelligence.detection.Rule;
 import com.traya.intelligence.detection.RuleSet;
@@ -35,6 +36,7 @@ class DetectionLoop {
 
     private final WindowCatalog catalog;
     private final SeriesStatsSource series;
+    private final ClickHouseSpanSeriesSource spans;
     private final RuleSet rules;
     private final IncidentService incidents;
     private final Clock clock;
@@ -43,21 +45,26 @@ class DetectionLoop {
     private final List<Pending> pending = new ArrayList<>();
     private final Counter breaches;
     private final Counter failures;
+    private final Counter spanReadFailures;
 
     DetectionLoop(
             WindowCatalog catalog,
             SeriesStatsSource series,
+            ClickHouseSpanSeriesSource spans,
             RuleSet rules,
             IncidentService incidents,
             Clock clock,
             MeterRegistry meterRegistry) {
         this.catalog = catalog;
         this.series = series;
+        this.spans = spans;
         this.rules = rules;
         this.incidents = incidents;
         this.clock = clock;
         this.breaches = Counter.builder("traya_detection_breaches_total").register(meterRegistry);
         this.failures = Counter.builder("traya_detection_failures_total").register(meterRegistry);
+        this.spanReadFailures =
+                Counter.builder("traya_detection_span_read_failures_total").register(meterRegistry);
         meterRegistry.gauge("traya_detection_tracked_series", states, Map::size);
     }
 
@@ -70,7 +77,7 @@ class DetectionLoop {
             tenants = catalog.tenantServices();
         } catch (RuntimeException e) {
             log.warn("detector window catalog unavailable: {}", e.toString());
-            return;
+            tenants = Map.of();
         }
         tenants.forEach((tenantId, services) -> {
             List<SeriesStatsSource.SeriesZ> stats;
@@ -84,8 +91,35 @@ class DetectionLoop {
                 rules.match(stat.metricName()).ifPresent(rule -> evaluate(tenantId, stat, rule, now));
             }
         });
+        evaluateSpans(now);
         lastSeen.entrySet().removeIf(e -> now - e.getValue() > STATE_TTL_MILLIS);
         states.keySet().retainAll(lastSeen.keySet());
+    }
+
+    /** Runs after the metric windows, so a slow or missing ClickHouse never holds those back. */
+    private void evaluateSpans(long now) {
+        long onset = now - RECENT_WINDOW_MILLIS;
+        List<String> tenants;
+        try {
+            tenants = spans.tenants(onset - LOOKBACK_MILLIS);
+        } catch (RuntimeException e) {
+            spanReadFailures.increment();
+            log.warn("span store unavailable, detecting on metrics only: {}", e.toString());
+            return;
+        }
+        for (String tenantId : tenants) {
+            List<SeriesStatsSource.SeriesZ> stats;
+            try {
+                stats = spans.seriesStats(tenantId, onset, LOOKBACK_MILLIS, now);
+            } catch (RuntimeException e) {
+                spanReadFailures.increment();
+                log.warn("span series unavailable for {}: {}", tenantId, e.toString());
+                continue;
+            }
+            for (SeriesStatsSource.SeriesZ stat : stats) {
+                rules.match(stat.metricName()).ifPresent(rule -> evaluate(tenantId, stat, rule, now));
+            }
+        }
     }
 
     private void evaluate(String tenantId, SeriesStatsSource.SeriesZ stat, Rule rule, long now) {

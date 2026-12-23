@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.traya.intelligence.correlation.ClickHouseSpanSeriesSource;
 import com.traya.intelligence.correlation.InMemoryDetectorWindows;
 import com.traya.intelligence.correlation.SeriesStatsSource;
 import com.traya.intelligence.detection.RuleSet;
@@ -82,6 +83,7 @@ class DetectionLoopTest {
         loop = new DetectionLoop(
                 new WindowCatalog(windows.redis()),
                 observed,
+                mock(ClickHouseSpanSeriesSource.class),
                 RuleSet.parse(rules),
                 incidents,
                 clock,

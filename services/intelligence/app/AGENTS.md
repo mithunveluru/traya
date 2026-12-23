@@ -6,7 +6,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 
 ## Ownership
 
-- Detection loop, incident lifecycle and grouping, analysis persistence, feedback
+- Detection loop, request series derived from spans, incident lifecycle and grouping, analysis persistence, feedback
 - Redis, ClickHouse and Postgres adapters for the module interfaces
 
 ## Local Contracts
@@ -20,6 +20,12 @@ The running intelligence service: schedules detection, stores incidents and cons
 - `TRAYA_CLOCK_REAL_START_MS`, `TRAYA_CLOCK_SIM_START_MS` and `TRAYA_CLOCK_SPEED` run that clock from a simulated start for replay; set all three or none
 - `@Scheduled` intervals are in clock time and go through `clockWiring.realMillis`; callers do not divide them by the speed
 - Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
+- Detection judges Redis metric windows first, then series `ClickHouseSpanSeriesSource` derives from `spans` on every tick; it keeps no state, so replayed or late spans are counted right
+- Span series are named `request.*` for what a service received and `dependency.<peer>.*` for what it called: `rate`, `error_ratio`, `duration.p95`, plus `request.rate_limited_ratio` (HTTP 429)
+- `SpanSeries` is pure and shares the windowing rules in `RedisSeriesStatsSource.window`
+- A span without a kind counts as a request when it has no parent or no parent in the same service
+- Only the 20 busiest dependencies per service are judged
+- A failed span read is counted in `traya_detection_span_read_failures_total` and never stops metric detection
 
 ## Work Guidance
 

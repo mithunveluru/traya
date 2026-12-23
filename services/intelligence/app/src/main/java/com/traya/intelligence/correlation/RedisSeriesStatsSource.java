@@ -22,7 +22,7 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
     // ten samples of a series reported every second are ten seconds, too short to know what is normal
     private static final long MIN_BASELINE_MILLIS = 5 * 60_000;
 
-    private record Sample(long millis, double value) {}
+    record Sample(long millis, double value) {}
 
     private final StringRedisTemplate redis;
 
@@ -60,8 +60,14 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
         if (entries == null || entries.isEmpty()) {
             return null;
         }
-        List<Sample> samples = entries.stream()
-                .map(RedisSeriesStatsSource::parse)
+        List<Sample> samples =
+                entries.stream().map(RedisSeriesStatsSource::parse).toList();
+        return window(service, metricName, samples, onsetMillis, lookbackMillis);
+    }
+
+    /** The windowing rules, shared with the series derived from spans. */
+    static SeriesZ window(String service, String metricName, List<Sample> all, long onsetMillis, long lookbackMillis) {
+        List<Sample> samples = all.stream()
                 .filter(sample -> sample != null && sample.millis() >= onsetMillis - 2 * lookbackMillis)
                 .sorted(Comparator.comparingLong(Sample::millis))
                 .toList();
