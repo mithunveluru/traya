@@ -41,6 +41,8 @@ jobs:
 
       - name: Boot the pipeline
         run: |
+          # intelligence refuses to start without a signing key
+          export TRAYA_AUTH_SECRET="$(openssl rand -hex 32)"
           ./gradlew :services:telemetry-gateway:bootRun --quiet &
           ./gradlew :services:stream-processor:bootRun --quiet &
           ./gradlew :services:intelligence:app:bootRun --quiet &
