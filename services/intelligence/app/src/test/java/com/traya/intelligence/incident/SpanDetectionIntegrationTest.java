@@ -20,12 +20,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -296,6 +298,144 @@ class SpanDetectionIntegrationTest {
                 .toList();
 
         assertThat(rates).hasSize(21).contains("request.rate", "dependency.h24.rate");
+    }
+
+    /** Stores what was made since the last call, then asks both a source that has kept buckets and a new one. */
+    private void storeAndCompare(ClickHouseSpanSeriesSource kept, long at) {
+        store();
+        rows.clear();
+        assertThat(statsFrom(kept, at)).as("at %d s", at / SECOND).containsExactlyInAnyOrderElementsOf(stats(at));
+    }
+
+    private List<SeriesZ> statsFrom(ClickHouseSpanSeriesSource source, long at) {
+        return source.seriesStats(tenant, T0 + at - 90 * SECOND, 15 * MINUTE, T0 + at);
+    }
+
+    private static double requestRate(List<SeriesZ> stats) {
+        return stats.stream()
+                .filter(s -> s.metricName().equals("request.rate"))
+                .findFirst()
+                .orElseThrow()
+                .recentMedian();
+    }
+
+    private void requests(long from, long to) {
+        for (long t = from; t < to; t += 500) {
+            span("shop", "", t, 10 + t % 7, t % 5_000 == 0 ? "ERROR" : "UNSET", Map.of("span.kind", "server"));
+        }
+    }
+
+    @Test
+    void keptBucketsGiveTheSameAnswerAsReadingEverything() {
+        ClickHouseSpanSeriesSource kept = source(clickhouse);
+        for (long tick = 0; tick <= END; tick += 15 * SECOND) {
+            // stored once ended, as an exporter sends them
+            for (long end = tick - 15 * SECOND; end < tick; end += 1_000) {
+                String root = "root" + end;
+                span("shop", "", end - 40, 40, "UNSET", Map.of());
+                span("payment", root, end - 20, 10 + end % 13, end % 7_000 == 0 ? "ERROR" : "UNSET", Map.of());
+                span("payment", "s" + (spanIds - 1), end - 15, 2, "UNSET", Map.of());
+                span("mixed", "x", end - 9, 9, "UNSET", Map.of("span.kind", "client", "db.system", "redis"));
+                // hung for longer than the buckets that are read again reach back
+                span("slow", "", end - 4 * MINUTE, 4 * MINUTE, "ERROR", Map.of("span.kind", "server"));
+            }
+            storeAndCompare(kept, tick);
+        }
+        assertThat(statsFrom(kept, END)).extracting(SeriesZ::service).contains("shop", "payment", "mixed", "slow");
+    }
+
+    @Test
+    void aLateSpanIsCountedAtOnceOrWithTheNextFullRead() {
+        ClickHouseSpanSeriesSource kept = source(clickhouse);
+        requests(0, FAULT);
+        storeAndCompare(kept, FAULT);
+        double before = requestRate(statsFrom(kept, FAULT));
+
+        // 75 s old, so twice the usual traffic moves the middle of the recent window
+        for (int i = 0; i < 4; i++) {
+            requests(FAULT - 75 * SECOND, FAULT - 30 * SECOND);
+        }
+        storeAndCompare(kept, FAULT);
+        assertThat(requestRate(statsFrom(kept, FAULT))).isGreaterThan(before);
+
+        requests(FAULT - 14 * MINUTE, FAULT - 3 * MINUTE);
+        store();
+        rows.clear();
+        long nextFullRead = FAULT + 5 * MINUTE;
+        requests(FAULT, nextFullRead);
+        store();
+        rows.clear();
+        long justBefore = nextFullRead - 15 * SECOND;
+        assertThat(statsFrom(kept, justBefore)).isNotEqualTo(stats(justBefore));
+        storeAndCompare(kept, nextFullRead);
+    }
+
+    @Test
+    void replayedSpansChangeNothingInKeptBuckets() {
+        clickhouse.execute("SYSTEM STOP MERGES spans");
+        ClickHouseSpanSeriesSource kept = source(clickhouse);
+        requests(0, END);
+        store();
+        List<SeriesZ> once = statsFrom(kept, END);
+
+        store();
+
+        assertThat(clickhouse.queryForObject("SELECT count() FROM spans", Long.class))
+                .as("duplicates are really there")
+                .isGreaterThan(rows.size());
+        assertThat(once).hasSize(4);
+        assertThat(statsFrom(kept, END)).containsExactlyInAnyOrderElementsOf(once);
+        assertThat(statsFrom(kept, END + 5 * MINUTE)).containsExactlyInAnyOrderElementsOf(stats(END + 5 * MINUTE));
+    }
+
+    @Test
+    void aPipelineRunningBehindDoesNotMakeSpansLate() {
+        ClickHouseSpanSeriesSource kept = source(clickhouse);
+        requests(0, FAULT - 4 * MINUTE);
+        storeAndCompare(kept, FAULT);
+
+        requests(FAULT - 4 * MINUTE, FAULT);
+        storeAndCompare(kept, FAULT + 15 * SECOND);
+
+        assertThat(requestRate(statsFrom(kept, FAULT + 15 * SECOND))).isEqualTo(2);
+    }
+
+    @Test
+    void moreDependenciesThanAreReadGiveTheSameAnswer() {
+        ClickHouseSpanSeriesSource kept = source(clickhouse);
+        for (long t = 0; t < FAULT; t += 15 * SECOND) {
+            for (int d = 0; d < 120; d++) {
+                span("shop", "x", t, 5, "UNSET", Map.of("span.kind", "client", "server.address", "h" + d));
+            }
+            span("shop", "x", t, 5, "UNSET", Map.of("span.kind", "client", "server.address", "h119"));
+        }
+        for (long at = FAULT - MINUTE; at <= FAULT; at += 15 * SECOND) {
+            storeAndCompare(kept, at);
+        }
+    }
+
+    @Test
+    void aTenantThatStoppedSendingIsNotRead() {
+        AtomicInteger reads = new AtomicInteger();
+        ClickHouseSpanSeriesSource source = source(new JdbcTemplate(clickhouse.getDataSource()) {
+            @Override
+            public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
+                reads.incrementAndGet();
+                return super.query(sql, mapper, args);
+            }
+        });
+        requests(0, FAULT);
+        store();
+
+        assertThat(source.tenants(T0 + FAULT - 15 * MINUTE)).containsExactly(tenant);
+        assertThat(statsFrom(source, FAULT)).isNotEmpty();
+        assertThat(reads).hasValue(1);
+
+        long silent = FAULT + 2 * MINUTE;
+        assertThat(source.tenants(T0 + silent - 15 * MINUTE)).containsExactly(tenant);
+        assertThat(statsFrom(source, silent)).isEmpty();
+        assertThat(stats(silent)).isEmpty();
+        assertThat(reads).hasValue(1);
     }
 
     @Test
