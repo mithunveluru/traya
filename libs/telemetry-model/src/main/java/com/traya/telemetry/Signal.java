@@ -11,6 +11,7 @@ public record Signal(
         String name,
         long timestampUnixNano,
         Double value,
+        MetricMeaning metricMeaning,
         String body,
         Map<String, String> attributes,
         String traceId,
@@ -50,6 +51,7 @@ public record Signal(
                 name,
                 timestampUnixNano,
                 value,
+                metricMeaning,
                 body,
                 attributes,
                 traceId,
@@ -72,6 +74,7 @@ public record Signal(
         private String name;
         private long timestampUnixNano;
         private Double value;
+        private MetricMeaning metricMeaning;
         private String body;
         private Map<String, String> attributes = Map.of();
         private String traceId;
@@ -113,6 +116,12 @@ public record Signal(
 
         public Builder value(Double v) {
             this.value = v;
+            return this;
+        }
+
+        /** Null for a gauge. */
+        public Builder metricMeaning(MetricMeaning v) {
+            this.metricMeaning = v;
             return this;
         }
 
@@ -165,6 +174,7 @@ public record Signal(
                     name,
                     timestampUnixNano,
                     value,
+                    metricMeaning,
                     body,
                     attributes,
                     traceId,
