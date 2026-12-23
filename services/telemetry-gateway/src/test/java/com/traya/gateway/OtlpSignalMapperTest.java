@@ -144,6 +144,29 @@ class OtlpSignalMapperTest {
         assertThat(signal.parentSpanId()).isEqualTo("b7ad6b7169203331");
     }
 
+    private static java.util.Map<String, String> spanAttributes(Span.SpanKind kind) {
+        var request = ExportTraceServiceRequest.newBuilder()
+                .addResourceSpans(ResourceSpans.newBuilder()
+                        .setResource(resource("payment", null))
+                        .addScopeSpans(ScopeSpans.newBuilder()
+                                .addSpans(Span.newBuilder()
+                                        .setName("GET")
+                                        .setKind(kind)
+                                        .setTraceId(ByteString.fromHex("4bf92f3577b34da6a3ce929d0e0e4736"))
+                                        .setSpanId(ByteString.fromHex("00f067aa0ba902b7"))
+                                        .setStartTimeUnixNano(TS))))
+                .build();
+        return OtlpSignalMapper.fromTraces(request, "acme").signals().get(0).attributes();
+    }
+
+    @Test
+    void keepsTheSpanKindAsAnAttribute() {
+        assertThat(spanAttributes(Span.SpanKind.SPAN_KIND_SERVER)).containsEntry("span.kind", "server");
+        assertThat(spanAttributes(Span.SpanKind.SPAN_KIND_CLIENT)).containsEntry("span.kind", "client");
+        assertThat(spanAttributes(Span.SpanKind.SPAN_KIND_INTERNAL)).containsEntry("span.kind", "internal");
+        assertThat(spanAttributes(Span.SpanKind.SPAN_KIND_UNSPECIFIED)).doesNotContainKey("span.kind");
+    }
+
     @Test
     void spanWithoutIdsIsDropped() {
         var request = ExportTraceServiceRequest.newBuilder()

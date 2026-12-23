@@ -17,6 +17,7 @@ The only door for telemetry. Authenticates, normalizes to `Signal`, sheds under 
 - Telemetry receivers go through `IngestService`. Change events publish directly and are never shed
 - A Kafka failure fails the request so the sender retries
 - Points that cannot be mapped are dropped. OTLP over HTTP counts them in the partial-success response; gRPC does not report them yet
+- The OTLP span kind is stored as the `span.kind` attribute in lowercase; an unspecified kind adds nothing and leaves a `span.kind` the sender set
 - Shed order is logs, then metrics, then traces
 
 ## Work Guidance

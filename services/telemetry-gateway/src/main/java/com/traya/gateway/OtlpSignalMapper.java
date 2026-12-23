@@ -28,6 +28,14 @@ final class OtlpSignalMapper {
 
     record Mapped(List<Signal> signals, long dropped) {}
 
+    // stored under the name OpenTracing and Zipkin exporters already use for it
+    private static final Map<Span.SpanKind, String> KINDS = Map.of(
+            Span.SpanKind.SPAN_KIND_INTERNAL, "internal",
+            Span.SpanKind.SPAN_KIND_SERVER, "server",
+            Span.SpanKind.SPAN_KIND_CLIENT, "client",
+            Span.SpanKind.SPAN_KIND_PRODUCER, "producer",
+            Span.SpanKind.SPAN_KIND_CONSUMER, "consumer");
+
     private OtlpSignalMapper() {}
 
     static Mapped fromMetrics(ExportMetricsServiceRequest request, String tenantId) {
@@ -158,6 +166,10 @@ final class OtlpSignalMapper {
                         dropped++;
                         continue;
                     }
+                    Map<String, String> attrs = attributes(span.getAttributesList());
+                    if (KINDS.containsKey(span.getKind())) {
+                        attrs.put("span.kind", KINDS.get(span.getKind()));
+                    }
                     long duration = Math.max(0, span.getEndTimeUnixNano() - span.getStartTimeUnixNano());
                     signals.add(Signal.builder()
                             .tenantId(tenantId)
@@ -166,7 +178,7 @@ final class OtlpSignalMapper {
                             .type(SignalType.TRACE)
                             .name(span.getName().isBlank() ? "span" : span.getName())
                             .timestampUnixNano(span.getStartTimeUnixNano())
-                            .attributes(attributes(span.getAttributesList()))
+                            .attributes(attrs)
                             .traceId(hexOrNull(span.getTraceId()))
                             .spanId(hexOrNull(span.getSpanId()))
                             .parentSpanId(hexOrNull(span.getParentSpanId()))
