@@ -1,5 +1,6 @@
 package com.traya.intelligence.correlation;
 
+import com.traya.telemetry.DetectorWindows;
 import com.traya.telemetry.WindowSample;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -13,29 +14,47 @@ import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * Reads window chunks, keeping the ones it has seen. Samples are only ever added to a chunk, so a kept one is current
- * as long as its size in Redis is the same. Nine in ten chunks of a detection tick were already read by the last one.
+ * Reads window chunks, keeping the ones it has seen. A kept one is taken as current as long as its size in Redis is the
+ * same: samples are only added, or written again when Kafka redelivers them. Two senders that share a series and a
+ * nanosecond do overwrite each other unnoticed, but then neither value is more right than the other. Nine in ten chunks
+ * of a detection tick were already read by the last one.
  */
 final class DetectorWindowReader {
 
-    /** 16 bytes each. Past it the chunks unused for longest are read again when needed. */
-    private static final int MAX_KEPT_SAMPLES = 10_000_000;
+    /** Past it the chunks unused for longest are dropped, and read again when needed. */
+    private static final long MAX_KEPT_BYTES = 200_000_000;
 
     /** Levels, which are nearly all samples, are kept as plain numbers; {@code points} is null for them. */
-    private record Chunk(int size, long[] millis, double[] levels, List<WindowSample> points) {
+    private record Chunk(long number, long bytes, int size, long[] millis, double[] levels, List<WindowSample> points) {
 
-        static Chunk of(Map<String, String> entries) {
+        /** What a chunk costs without its samples and the text of its key: the map entry, the key and the arrays. */
+        private static final int OVERHEAD_BYTES = 200;
+
+        static Chunk of(String key, Map<String, String> entries) {
+            long number = Long.parseLong(key.substring(key.lastIndexOf(':') + 1));
+            long bytes = OVERHEAD_BYTES + key.length();
             List<WindowSample> points = new ArrayList<>(entries.size());
             entries.forEach((ts, sample) -> points.add(WindowSample.decode(Long.parseLong(ts), sample)));
             points.sort(Comparator.comparingLong(WindowSample::millis));
             if (points.stream().anyMatch(p -> p.temporality() != null)) {
-                return new Chunk(points.size(), null, null, points);
+                bytes += points.stream().mapToLong(Chunk::bytes).sum();
+                return new Chunk(number, bytes, points.size(), null, null, points);
             }
             return new Chunk(
+                    number,
+                    bytes + 16L * points.size(),
                     points.size(),
                     points.stream().mapToLong(WindowSample::millis).toArray(),
                     points.stream().mapToDouble(WindowSample::value).toArray(),
                     null);
+        }
+
+        /** The object and its place in the list, and for a histogram two arrays with 8 bytes a bucket each. */
+        private static long bytes(WindowSample point) {
+            return 52
+                    + (point.histogram() == null
+                            ? 0
+                            : 64 + 16L * point.histogram().bounds().length);
         }
 
         void addTo(List<WindowSample> samples) {
@@ -51,19 +70,30 @@ final class DetectorWindowReader {
 
     private final StringRedisTemplate redis;
     private final Map<String, Chunk> kept = new LinkedHashMap<>(16, 0.75f, true);
-    private int keptSamples;
+    private final long maxKeptBytes;
+    private long keptBytes;
+    private long oldestReachable = Long.MIN_VALUE;
 
     DetectorWindowReader(StringRedisTemplate redis) {
-        this.redis = redis;
+        this(redis, MAX_KEPT_BYTES);
     }
 
-    /** The samples of each window, given as its chunk keys in time order. */
-    List<List<WindowSample>> read(List<List<String>> windows) {
+    DetectorWindowReader(StringRedisTemplate redis, long maxKeptBytes) {
+        this.redis = redis;
+        this.maxKeptBytes = maxKeptBytes;
+    }
+
+    /**
+     * The samples of each window, given as its chunk keys in time order. {@code onsetMillis} is where the windows are
+     * split; what is kept ages by it and not by the samples, whose senders' clocks may run ahead.
+     */
+    List<List<WindowSample>> read(List<List<String>> windows, long onsetMillis) {
         List<String> keys = windows.stream().flatMap(List::stream).toList();
         List<Object> sizes = pipelined(keys, RedisHashCommands::hLen);
         Chunk[] chunks = new Chunk[keys.size()];
         List<String> changed = new ArrayList<>();
         synchronized (kept) {
+            dropExpired(onsetMillis);
             for (int i = 0; i < chunks.length; i++) {
                 long size = (Long) sizes.get(i);
                 Chunk chunk = size == 0 ? null : kept.get(keys.get(i));
@@ -79,7 +109,7 @@ final class DetectorWindowReader {
             if (keys.get(i).equals(changed.get(fetched))) {
                 @SuppressWarnings("unchecked")
                 Map<String, String> entries = (Map<String, String>) contents.get(fetched++);
-                chunks[i] = Chunk.of(entries);
+                chunks[i] = Chunk.of(keys.get(i), entries);
                 keep(keys.get(i), chunks[i]);
             }
         }
@@ -98,15 +128,44 @@ final class DetectorWindowReader {
         return samples;
     }
 
+    /** No read reaches these any more, and Redis lets go of them at about the same time. */
+    private void dropExpired(long onsetMillis) {
+        long oldest = DetectorWindows.chunk(onsetMillis - DetectorWindows.RETENTION.toMillis());
+        if (oldest <= oldestReachable) {
+            return;
+        }
+        oldestReachable = oldest;
+        kept.values().removeIf(chunk -> {
+            boolean expired = chunk.number() < oldest;
+            keptBytes -= expired ? chunk.bytes() : 0;
+            return expired;
+        });
+    }
+
     private void keep(String key, Chunk chunk) {
         synchronized (kept) {
+            if (chunk.number() < oldestReachable) {
+                return;
+            }
             Chunk replaced = kept.put(key, chunk);
-            keptSamples += chunk.size() - (replaced == null ? 0 : replaced.size());
+            keptBytes += chunk.bytes() - (replaced == null ? 0 : replaced.bytes());
             var oldest = kept.entrySet().iterator();
-            while (keptSamples > MAX_KEPT_SAMPLES) {
-                keptSamples -= oldest.next().getValue().size();
+            while (keptBytes > maxKeptBytes) {
+                keptBytes -= oldest.next().getValue().bytes();
                 oldest.remove();
             }
+        }
+    }
+
+    int keptChunks() {
+        synchronized (kept) {
+            return kept.size();
+        }
+    }
+
+    long keptBytes() {
+        synchronized (kept) {
+            return keptBytes;
         }
     }
 

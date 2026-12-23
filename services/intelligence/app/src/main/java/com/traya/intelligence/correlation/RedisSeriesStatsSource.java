@@ -100,15 +100,17 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
     }
 
     private List<List<WindowSample>> read(String tenantId, List<Series> batch, long onsetMillis, long fromMillis) {
-        return reader.read(batch.stream()
-                .map(s -> DetectorWindows.chunkKeys(
-                        tenantId,
-                        s.service(),
-                        s.id(),
-                        fromMillis,
-                        // a sender whose clock runs ahead must not make this range endless
-                        Math.min(s.newestMillis(), onsetMillis + DetectorWindows.RETENTION.toMillis())))
-                .toList());
+        return reader.read(
+                batch.stream()
+                        .map(s -> DetectorWindows.chunkKeys(
+                                tenantId,
+                                s.service(),
+                                s.id(),
+                                fromMillis,
+                                // a sender whose clock runs ahead must not make this range endless
+                                Math.min(s.newestMillis(), onsetMillis + DetectorWindows.RETENTION.toMillis())))
+                        .toList(),
+                onsetMillis);
     }
 
     /** False when {@code samples} hold too few to be a baseline and more may be found further back. */

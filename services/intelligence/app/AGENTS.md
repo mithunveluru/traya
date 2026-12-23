@@ -35,7 +35,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 - The interval in which a counter restarts has no rate, so a restart cannot breach
 - Detection judges each attribute set on its own but reports per metric: it breaches with the first set and recovers with the last. The set is named in the breach reason, never in the metric name
 - A tick reads only series with a sample in the recent window
-- Window chunks once read are kept in memory while their size in Redis is unchanged. It is only a cache: Redis stays the source and a restart loses nothing
+- Window chunks once read are kept in memory while their size in Redis is unchanged, until they pass `DetectorWindows.RETENTION`, about 200 MB at most. It is only a cache: Redis stays the source and a restart loses nothing
 
 ## Work Guidance
 
