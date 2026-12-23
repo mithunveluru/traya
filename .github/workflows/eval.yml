@@ -1,7 +1,9 @@
 name: eval
 
 on:
+  # labels run more than the small set: "benchmark development" or "benchmark realtime"
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       split:
@@ -20,11 +22,11 @@ on:
         default: "1"
 
 env:
-  SPLIT: ${{ inputs.split || 'ci' }}
+  SPLIT: ${{ inputs.split || (github.event.label.name == 'benchmark development' && 'development') || 'ci' }}
   DATASETS: ${{ inputs.datasets }}
-  SPEED: ${{ inputs.speed || '10' }}
+  SPEED: ${{ inputs.speed || (github.event.label.name == 'benchmark realtime' && '1') || '10' }}
   WORKERS: ${{ inputs.workers || '2' }}
-  SHARDS: ${{ inputs.shards || '1' }}
+  SHARDS: ${{ inputs.shards || (github.event.label.name == 'benchmark development' && '16') || '1' }}
 
 jobs:
   plan:
@@ -32,7 +34,10 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
+      # the results name this commit, so it must be the pushed one and not a merge preview
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -56,6 +61,8 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -84,6 +91,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
