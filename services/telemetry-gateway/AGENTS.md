@@ -18,6 +18,9 @@ The only door for telemetry. Authenticates, normalizes to `Signal`, sheds under 
 - A Kafka failure fails the request so the sender retries
 - Points that cannot be mapped are dropped. OTLP over HTTP counts them in the partial-success response; gRPC does not report them yet
 - The OTLP span kind is stored as the `span.kind` attribute in lowercase; an unspecified kind adds nothing and leaves a `span.kind` the sender set
+- Temporality, monotonicity, start time and buckets travel with the point. Nothing is converted to a rate here, because that needs the point before
+- A histogram becomes `.count`, which carries the buckets, and `.sum`; the dashboard reads both names
+- Exponential histograms are sent on with their bounds written out
 - Shed order is logs, then metrics, then traces
 
 ## Work Guidance

@@ -269,6 +269,7 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 
 | Rule | Metric pattern | Worse | z | Sustain |
 | --- | --- | --- | --- | --- |
+| `request-drop` | `*duration*.count` | down | 6 | 60s |
 | `latency-spike` | `*duration*` | up | 4 | 60s |
 | `error-rate-spike` | `*error*` | up | 4 | 60s |
 | `saturation` | `*pool*` | up | 5 | 60s |
@@ -277,7 +278,8 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 | `cpu`, `memory`, `disk`, `sockets`, `queue` | the same word | up | 6 | 60s |
 | `statistical-default` | `*` | either | 6 | 60s |
 
-A baseline needs ten samples over at least five minutes. Moves are judged
+Counters are judged as rates and histograms as request rate and p95 latency, each
+attribute set on its own. A baseline needs ten samples over at least five minutes. Moves are judged
 against the series' own spread, and never against less than 5% of its median.
 
 The recorded **onset** is when the series actually broke from baseline, not

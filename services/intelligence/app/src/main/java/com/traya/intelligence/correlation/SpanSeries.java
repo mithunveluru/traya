@@ -1,6 +1,6 @@
 package com.traya.intelligence.correlation;
 
-import com.traya.intelligence.correlation.RedisSeriesStatsSource.Sample;
+import com.traya.intelligence.correlation.SampleConversion.Value;
 import com.traya.intelligence.correlation.SeriesStatsSource.SeriesZ;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -53,7 +53,7 @@ final class SpanSeries {
         String prefix = entry ? "request." : "dependency." + series.dependency() + ".";
 
         SeriesZ perBucket = RedisSeriesStatsSource.window(
-                series.service(), "requests", requestsWithGaps(buckets, last), onset, lookback);
+                series.service(), "requests", "", requestsWithGaps(buckets, last), onset, lookback, false);
         if (perBucket != null) {
             // counts scatter by their square root even when nothing changes
             double chance = Math.sqrt(Math.max(perBucket.baseline().median(), 1));
@@ -110,10 +110,10 @@ final class SpanSeries {
             ToDoubleFunction<SpanBucket> value,
             long onset,
             long lookback) {
-        List<Sample> samples = buckets.stream()
-                .map(b -> new Sample(b.endMillis(), value.applyAsDouble(b)))
+        List<Value> samples = buckets.stream()
+                .map(b -> new Value(b.endMillis(), value.applyAsDouble(b)))
                 .toList();
-        return RedisSeriesStatsSource.window(series.service(), metric, samples, onset, lookback);
+        return RedisSeriesStatsSource.window(series.service(), metric, "", samples, onset, lookback, false);
     }
 
     private static void add(Collection<SeriesZ> stats, SeriesZ stat, double minScale) {
@@ -127,18 +127,18 @@ final class SpanSeries {
     }
 
     /** A bucket nothing ended in leaves no row, but for a rate it is a zero. */
-    private static List<Sample> requestsWithGaps(List<SpanBucket> buckets, long last) {
-        List<Sample> samples = new ArrayList<>();
+    private static List<Value> requestsWithGaps(List<SpanBucket> buckets, long last) {
+        List<Value> samples = new ArrayList<>();
         long next = buckets.get(0).endMillis();
         for (SpanBucket bucket : buckets) {
             for (; next < bucket.endMillis(); next += BUCKET_MILLIS) {
-                samples.add(new Sample(next, 0));
+                samples.add(new Value(next, 0));
             }
-            samples.add(new Sample(next, bucket.requests()));
+            samples.add(new Value(next, bucket.requests()));
             next += BUCKET_MILLIS;
         }
         for (; next <= last; next += BUCKET_MILLIS) {
-            samples.add(new Sample(next, 0));
+            samples.add(new Value(next, 0));
         }
         return samples;
     }

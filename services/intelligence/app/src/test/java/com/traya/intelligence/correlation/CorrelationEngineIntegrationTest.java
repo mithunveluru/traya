@@ -87,14 +87,13 @@ class CorrelationEngineIntegrationTest {
     CorrelationEngine engine;
 
     private void seedWindow(String service, String metric, double baselineValue, double windowValue) {
-        String key = "win:tnt_it:" + service + ":" + metric;
         for (int i = 0; i < 30; i++) {
-            long tsNanos = (ONSET - 10 * 60_000 + i * 15_000) * 1_000_000L;
-            redis.opsForList().leftPush(key, tsNanos + ":" + (baselineValue + (i % 3) * 0.01));
+            long tsMillis = ONSET - 10 * 60_000 + i * 15_000;
+            RedisWindows.add(redis, "tnt_it", service, metric, tsMillis, baselineValue + (i % 3) * 0.01);
         }
         for (int i = 0; i < 5; i++) {
-            long tsNanos = (ONSET + 10_000 + i * 10_000) * 1_000_000L;
-            redis.opsForList().leftPush(key, tsNanos + ":" + windowValue);
+            long tsMillis = ONSET + 10_000 + i * 10_000;
+            RedisWindows.add(redis, "tnt_it", service, metric, tsMillis, windowValue);
         }
     }
 

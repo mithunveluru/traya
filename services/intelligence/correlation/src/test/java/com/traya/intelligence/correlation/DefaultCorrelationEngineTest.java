@@ -76,6 +76,29 @@ class DefaultCorrelationEngineTest {
     }
 
     @Test
+    void theAttributeSetsOfAMetricCountOnceAsTheWorstOfThem() {
+        SeriesStatsSource routes = (tenant, services, onset, lookback) -> List.of(
+                attributed("payment", "db.duration.p95", "table=a", 4.0),
+                attributed("payment", "db.duration.p95", "table=b", 9.0),
+                attributed("checkout", "http.server.duration.p99", "http.route=/pay", 8.0),
+                attributed("checkout", "process.cpu.utilization", "pod=a", 0.3),
+                attributed("checkout", "process.cpu.utilization", "pod=b", 2.0));
+
+        CorrelationResult result = engine((t, s, f, to) -> List.of(), routes, (t, s, f, to) -> List.of())
+                .correlate(SYMPTOM);
+
+        assertThat(result.candidates())
+                .singleElement()
+                .satisfies(c -> assertThat(c.candidate().description()).isEqualTo("db.duration.p95 on payment z=+9.0"));
+        // one busy pod is enough to not call the cpu normal
+        assertThat(result.negativeEvidence()).isEmpty();
+    }
+
+    private static SeriesStatsSource.SeriesZ attributed(String service, String metric, String attributes, double z) {
+        return new SeriesStatsSource.SeriesZ(service, metric, attributes, z, STANDARD, ONSET);
+    }
+
+    @Test
     void emptyWindowWidensAdaptively() {
         // the deploy sits 20 min back: invisible at 15 min lookback, found at 30
         ChangeEventSource oldChange = (tenant, services, from, to) -> ONSET - from > LOOKBACK

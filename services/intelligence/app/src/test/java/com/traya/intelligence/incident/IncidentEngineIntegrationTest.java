@@ -3,6 +3,7 @@ package com.traya.intelligence.incident;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.traya.intelligence.correlation.RedisWindows;
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
 import com.traya.schema.Topics;
@@ -157,15 +158,14 @@ class IncidentEngineIntegrationTest {
     /** Baseline plus, optionally, an ongoing spike in the last 90 seconds. */
     private void seedWindow(String service, String metric, double baseline, Double spikeValue) {
         long now = System.currentTimeMillis();
-        String key = "win:tnt_iit:" + service + ":" + metric;
         for (int i = 0; i < 40; i++) {
-            long tsNanos = (now - 14 * 60_000 + i * 20_000) * 1_000_000L;
-            redis.opsForList().leftPush(key, tsNanos + ":" + (baseline + (i % 3) * 0.01));
+            long tsMillis = now - 14 * 60_000 + i * 20_000;
+            RedisWindows.add(redis, "tnt_iit", service, metric, tsMillis, baseline + (i % 3) * 0.01);
         }
         for (int i = 0; i < 12; i++) {
-            long tsNanos = (now - 80_000 + i * 7_000) * 1_000_000L;
+            long tsMillis = now - 80_000 + i * 7_000;
             double value = spikeValue == null ? baseline : spikeValue;
-            redis.opsForList().leftPush(key, tsNanos + ":" + value);
+            RedisWindows.add(redis, "tnt_iit", service, metric, tsMillis, value);
         }
     }
 
@@ -175,14 +175,13 @@ class IncidentEngineIntegrationTest {
         graph.observe(new EdgeObservation("tnt_iit", "checkout", "payment", System.currentTimeMillis(), 5, false));
 
         // one old spike on an unrelated service: must never fire (FOR clause)
-        String quietKey = "win:tnt_iit:web:process.cpu.utilization";
         long now = System.currentTimeMillis();
-        redis.opsForList().leftPush(quietKey, (now - 5 * 60_000) * 1_000_000L + ":9.0");
         for (int i = 0; i < 40; i++) {
-            redis.opsForList().leftPush(quietKey, (now - 14 * 60_000 + i * 20_000) * 1_000_000L + ":0.3");
+            RedisWindows.add(redis, "tnt_iit", "web", "process.cpu.utilization", now - 14 * 60_000 + i * 20_000, 0.3);
         }
+        RedisWindows.add(redis, "tnt_iit", "web", "process.cpu.utilization", now - 5 * 60_000, 9.0);
         for (int i = 0; i < 10; i++) {
-            redis.opsForList().leftPush(quietKey, (now - 60_000 + i * 6_000) * 1_000_000L + ":0.3");
+            RedisWindows.add(redis, "tnt_iit", "web", "process.cpu.utilization", now - 60_000 + i * 6_000, 0.3);
         }
 
         // the incident: both services anomalous, sustained

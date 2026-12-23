@@ -444,5 +444,6 @@ Ordered by when the prerequisites (mainly a labelled-incident corpus) exist:
 | ADR-7 | Onset via change-point, not alert time | the true story starts before the alert |
 | ADR-8 | Prometheus/Grafana for meta-observability only | can't rely on a down system to report itself down |
 | ADR-9 | Direction, spread and minimum history in the baseline; no EWMA trend | improvements, bursts and tiny moves opened most false incidents on recorded data; see `docs/decisions.md` D10 |
+| ADR-10 | Raw points with their type in time-bounded Redis windows; rates and percentiles computed when read | a cumulative total or a histogram count is not a level, and a redelivered point must not count twice; see `docs/decisions.md` D14 |
 
 *End of ARCHITECTURE.md*

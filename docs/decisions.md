@@ -91,3 +91,17 @@ Rejected: starting at the onset instead of 90 s before it. It does nearly as wel
 ## D13 The FluxLimit scenario warms up for seven minutes
 
 It used to send 70 s of healthy traffic before the fault. D10 needs five minutes of history, so the detector could not react however clear the fault: 0 of 5 again, with no incident. On development cases, judging after 60 s instead of 300 s raises false alarms from 1.4 to 9.4 an hour in the offline comparison, so the rule stays and the scenario got longer. The fault, the load and the telemetry are unchanged. A fault in the first five minutes of a service's life is missed; that is a known limit.
+
+## D14 Windows keep raw points and what they mean
+
+A cumulative counter used to be judged as a level and a histogram as its running count and sum, so a tripled request rate or a slower p95 went unseen. Points now carry their temporality, start time and buckets. Detection turns counters into rates and histograms into a request rate and a p95 when it reads them. Points with different start times are never subtracted, so a restart is not a drop. Exponential histograms are kept.
+
+Each attribute set is its own series, up to 500 per service; the rest are dropped and counted. An incident still names the plain metric: it opens with the first set that breaches and recovers with the last.
+
+A window is 45 minutes in two-minute Redis hashes keyed by sample time, so a redelivered point overwrites itself. Series reported every second cost about three times the memory they did, slower ones less. Windows written before this change are not read, so detection has no history for the first minutes after the upgrade.
+
+More HTTP requests are not an alarm, the same as for request rates from spans (D11). A drop is.
+
+Rejected: one sorted set per series (292 KB against 64 KB for 35 minutes at one second), one overflow series past the cap (it mixes unrelated values again), and converting in the gateway (it would need the point before).
+
+Known limits: pods told apart only by resource attributes share a series, a series first seen during a fault has no baseline, and Prometheus remote-write counters carry no type and are still read as levels.

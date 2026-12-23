@@ -11,6 +11,7 @@ Gathers possible causes around a symptom and scores each one.
 ## Local Contracts
 
 - Score is temporal, topological, strength and directionality, weighted from config
+- The attribute sets of a metric are one candidate, as strong as the furthest from normal; the symptom's metric is skipped in all its sets
 - Failures flow from provider to consumer
 - Causes are timed by `SeriesStatsSource.changes`, each at its own shift; detection uses `seriesStats`
 - A source that is down is recorded in `degradedSources`; it never fails the analysis
