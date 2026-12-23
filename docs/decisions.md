@@ -43,3 +43,9 @@ Rejected: 2.x, which renames modules for no gain here, and pinning `api.version`
 Replaces D5. Zenodo answers GitHub's runners with 403, so RCAEval now comes from the authors' Hugging Face copy, pinned to revision `8b6c06a7a15bcecdbf70b611a13b789c5925dc17`, checksummed and fetched per case. On 258 development cases its metrics, injection times and baseline ranks equal the originals. Its logs do not: times are rounded to seconds and some messages lost a character. That is accepted because nothing scored reads logs. Three held-out cases cannot be identified in this copy and count as missing.
 
 Rejected: getting round the block, and the authors' figshare copy, one 4.4 GB archive that every shard would have to stream whole.
+
+## D9 The FluxLimit scenario uses public code and agent defaults
+
+The scenario runs FluxLimit's public example at a pinned commit with the stock OpenTelemetry Java agent, pinned by version and sha256. A Gradle init script adds the Redis module, so the checkout stays unmodified. The export interval, temporality and metric names are the agent's defaults, because a setup tuned to the detector would only show that Traya can diagnose telemetry made for it. The current engine is expected to fail; that is the baseline.
+
+Rejected: publishing the hand-made gauges, and shortening the 60 s export interval to give the detector more samples.
