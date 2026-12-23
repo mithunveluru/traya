@@ -107,7 +107,7 @@ Default section order:
 - Subject only, seven words at most, lowercase, no punctuation, phrased the way a person would say it
 - No mention of tools, assistants or generation in commits, branches, tags or pull requests, and no trailers
 - Use the configured git identity. Never force push or rewrite history
-- `.githooks/commit-msg` checks the message only; run `make hooks` once per clone. Merges and reverts need `-m`, because the default message is rejected
+- `.githooks/commit-msg` checks the message only; run `make hooks` once per clone. The default merge and revert messages are rejected: merge with `-m`, and revert with `git revert -n` followed by `git commit -m`
 
 ## Child DOX Index
 
