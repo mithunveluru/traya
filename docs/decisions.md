@@ -70,7 +70,7 @@ Rejected: raising the thresholds, which hides real faults and leaves the causes 
 
 ## D11 Request series come from stored spans
 
-Each detection pass asks ClickHouse for request rate, error ratio, 429 ratio and p95 latency per service, and the same per called dependency, in 15 s buckets. Nothing is kept between passes, so late or replayed spans are counted right and a restart loses nothing. The span kind is kept as the attribute `span.kind`; for spans without one, a span whose parent is in another service counts as a request.
+Each detection pass asks ClickHouse for request rate, error ratio, 429 ratio and p95 latency per service, and the same per called dependency, in 15 s buckets. Nothing is kept between passes, so late or replayed spans are counted right and a restart loses nothing (since changed, see D16). The span kind is kept as the attribute `span.kind`; for spans without one, a span whose parent is in another service counts as a request.
 
 Ratios never scale by less than one failed request in a typical bucket, rates by less than their chance variation, and latencies by less than 1 ms. Buckets under five requests give no ratio or latency. A rise in traffic alone is not a breach; a drop is.
 
@@ -117,3 +117,13 @@ This moved up from Phase 3, because Phase 2 could not pass without it.
 Known limits: a caller that sends bad requests is not blamed for the errors it gets back, and a callee that sent no spans and is not named in the call is only found if the same call worked within the lookback.
 
 Rejected: blaming both ends, since the caller then ties with the cause; and weighing failed spans less, which hides the evidence.
+
+## D16 Span buckets are kept between ticks
+
+Every tick used to read 31 minutes of spans again for every tenant (D11). The 15 s buckets already read now stay in memory. A tick reads the last two minutes again, counted back from the tenant's newest span, and everything every five minutes. ClickHouse stays the source: a restart reads it in full once and gets the same answer.
+
+A span up to two minutes behind the newest one counts on the next tick, a later one within five minutes. Without `span.kind`, a span that far outlives its parent in the same service can count as a request until the next full read. A tenant with no span since the onset is not read at all, and a time index lets the search for active tenants skip its rows.
+
+On a million generated spans in about 30 minutes, a steady tick went from 1.1 to 0.5 s of ClickHouse CPU without `span.kind` and from 1.4 to 0.3 s with it. The first tick after a start costs the same as before. At most a million buckets are kept, about 70 MB. A tenant that does not fit, or has a service with more than 100 dependencies, is read in full every time.
+
+Rejected: materialized views and rollup tables, because the cache was enough and they count replayed spans twice.

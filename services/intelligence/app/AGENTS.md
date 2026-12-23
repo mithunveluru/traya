@@ -20,11 +20,14 @@ The running intelligence service: schedules detection, stores incidents and cons
 - `TRAYA_CLOCK_REAL_START_MS`, `TRAYA_CLOCK_SIM_START_MS` and `TRAYA_CLOCK_SPEED` run that clock from a simulated start for replay; set all three or none
 - `@Scheduled` intervals are in clock time and go through `clockWiring.realMillis`; callers do not divide them by the speed
 - Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
-- Detection judges Redis metric windows first, then series `ClickHouseSpanSeriesSource` derives from `spans` on every tick; it keeps no state, so replayed or late spans are counted right
+- Detection judges Redis metric windows first, then series `ClickHouseSpanSeriesSource` derives from `spans` on every tick
+- That source keeps the 15 s buckets it has read, one million at most for all tenants. It is only a cache: ClickHouse stays the source and a restart loses nothing
+- Each tick reads the last two minutes of buckets again, counted back from the tenant's newest span. A span later than that counts with the next full read, at most five minutes and one tick on
+- A tenant is read in full on every tick when a service calls more than 100 dependencies or the kept buckets are full, and not at all once its newest span ended before the recent window
 - Span series are named `request.*` for what a service received and `dependency.<peer>.*` for what it called: `rate`, `error_ratio`, `duration.p95`, plus `request.rate_limited_ratio` (HTTP 429)
 - `ClickHouseErrorSpanSource` counts a failure where it began: spans with a failed child are skipped, and a failed call counts against the service called, not the caller
 - `SpanSeries` is pure and shares the windowing rules in `RedisSeriesStatsSource.window`
-- A span without a kind counts as a request when it has no parent or no parent in the same service
+- A span without a kind counts as a request when it has no parent or no parent in the same service. A parent that ended more than five minutes before the buckets being read is not found
 - Only the 20 busiest dependencies per service are judged
 - A failed span read is counted in `traya_detection_span_read_failures_total` and never stops metric detection
 
