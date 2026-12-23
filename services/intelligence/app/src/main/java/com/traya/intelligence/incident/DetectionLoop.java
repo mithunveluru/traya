@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +33,22 @@ class DetectionLoop {
     private static final int MAX_PENDING = 1_000;
 
     private record Pending(String seriesKey, Runnable store) {}
+
+    /** What one tick found across the attribute sets of a metric. */
+    private static final class MetricChange {
+        private final String service;
+        private final String name;
+        private boolean wasFiring;
+        private boolean isFiring;
+        private boolean recovered;
+        private SeriesState.Transition.Fired worst;
+        private String worstAttributes;
+
+        private MetricChange(String service, String name) {
+            this.service = service;
+            this.name = name;
+        }
+    }
 
     private final WindowCatalog catalog;
     private final SeriesStatsSource series;
@@ -80,38 +97,61 @@ class DetectionLoop {
                 log.warn("series stats unavailable for {}: {}", tenantId, e.toString());
                 return;
             }
+            Map<String, MetricChange> metrics = new LinkedHashMap<>();
             for (SeriesStatsSource.SeriesZ stat : stats) {
-                rules.match(stat.metricName()).ifPresent(rule -> evaluate(tenantId, stat, rule, now));
+                rules.match(stat.metricName())
+                        .ifPresent(rule -> evaluate(
+                                tenantId,
+                                stat,
+                                rule,
+                                now,
+                                metrics.computeIfAbsent(
+                                        stat.service() + ":" + stat.metricName(),
+                                        k -> new MetricChange(stat.service(), stat.metricName()))));
             }
+            metrics.values().forEach(metric -> report(tenantId, metric));
         });
         lastSeen.entrySet().removeIf(e -> now - e.getValue() > STATE_TTL_MILLIS);
         states.keySet().retainAll(lastSeen.keySet());
     }
 
-    private void evaluate(String tenantId, SeriesStatsSource.SeriesZ stat, Rule rule, long now) {
-        String key = tenantId + ":" + stat.service() + ":" + stat.metricName();
+    private void evaluate(String tenantId, SeriesStatsSource.SeriesZ stat, Rule rule, long now, MetricChange metric) {
+        String key = tenantId + ":" + stat.service() + ":" + stat.metricName() + "{" + stat.attributes() + "}";
         lastSeen.put(key, now);
         SeriesState state = states.computeIfAbsent(key, k -> new SeriesState());
+        metric.wasFiring |= state.phase() == SeriesState.Phase.FIRING;
         state.update(stat.recentMedian(), stat.baseline()::z, now, rule).ifPresent(transition -> {
             if (transition instanceof SeriesState.Transition.Fired fired) {
                 breaches.increment();
-                store(new Pending(
-                        key,
-                        () -> incidents.handleBreach(
-                                tenantId,
-                                stat.service(),
-                                stat.metricName(),
-                                fired.z(),
-                                fired.onsetMillis(),
-                                fired.reason())));
+                if (metric.worst == null || Math.abs(fired.z()) > Math.abs(metric.worst.z())) {
+                    metric.worst = fired;
+                    metric.worstAttributes = stat.attributes();
+                }
             } else {
-                store(new Pending(key, () -> incidents.handleRecovery(tenantId, stat.service(), stat.metricName())));
+                metric.recovered = true;
             }
         });
+        metric.isFiring |= state.phase() == SeriesState.Phase.FIRING;
+    }
+
+    /** An incident knows a metric, not its attribute sets: it breaches with the first and recovers with the last. */
+    private void report(String tenantId, MetricChange metric) {
+        String key = tenantId + ":" + metric.service + ":" + metric.name;
+        if (metric.worst != null && !metric.wasFiring) {
+            SeriesState.Transition.Fired fired = metric.worst;
+            String reason =
+                    metric.worstAttributes.isEmpty() ? fired.reason() : fired.reason() + ", " + metric.worstAttributes;
+            store(new Pending(
+                    key,
+                    () -> incidents.handleBreach(
+                            tenantId, metric.service, metric.name, fired.z(), fired.onsetMillis(), reason)));
+        } else if (metric.recovered && !metric.isFiring) {
+            store(new Pending(key, () -> incidents.handleRecovery(tenantId, metric.service, metric.name)));
+        }
         // a breach fires once, so keep sustained ones out of the staleness sweep
-        if (state.phase() == SeriesState.Phase.FIRING) {
+        if (metric.isFiring) {
             try {
-                incidents.touchFiring(tenantId, stat.service(), stat.metricName());
+                incidents.touchFiring(tenantId, metric.service, metric.name);
             } catch (RuntimeException e) {
                 log.warn("could not refresh firing series {}: {}", key, e.toString());
             }

@@ -20,6 +20,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 - `TRAYA_CLOCK_REAL_START_MS`, `TRAYA_CLOCK_SIM_START_MS` and `TRAYA_CLOCK_SPEED` run that clock from a simulated start for replay; set all three or none
 - `@Scheduled` intervals are in clock time and go through `clockWiring.realMillis`; callers do not divide them by the speed
 - Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
+- Detection judges each attribute set on its own but reports per metric: it breaches with the first set and recovers with the last. The set is named in the breach reason, never in the metric name
 
 ## Work Guidance
 
