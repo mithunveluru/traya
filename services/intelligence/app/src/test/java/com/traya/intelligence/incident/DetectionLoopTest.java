@@ -287,6 +287,20 @@ class DetectionLoopTest {
         assertThat(breaches).as("peak |z| %.2f", peakZ).isEmpty();
     }
 
+    @Test
+    void aNoisyStartDoesNotHideAFaultTenMinutesLater() {
+        series.add(new Series("worker.load", 15_000, t -> {
+            boolean starting = t > FAULT - 15 * MINUTE && t < FAULT - 11 * MINUTE;
+            return t < FAULT ? starting && t % MINUTE == 0 ? 40 : noisy(10, t) : 20;
+        }));
+        runUntil(FAULT);
+        assertThat(breaches).as("healthy period").isEmpty();
+
+        runUntil(FAULT + 5 * MINUTE);
+
+        assertThat(breaches).as("peak |z| %.2f against 6", peakZ).isNotEmpty();
+    }
+
     private static Series until(long end, Series s) {
         return new Series(s.intervalMillis(), t -> t < end ? s.pointAt().apply(t) : null);
     }

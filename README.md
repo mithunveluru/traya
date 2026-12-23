@@ -279,7 +279,8 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 | `statistical-default` | `*` | either | 6 | 60s |
 
 Counters are judged as rates and histograms as request rate and p95 latency, each
-attribute set on its own. A baseline needs ten samples over at least five minutes. Moves are judged
+attribute set on its own. A baseline is the ten minutes before the
+move, or up to thirty for slow series, and needs ten samples over at least five. Moves are judged
 against the series' own spread, and never against less than 5% of its median.
 
 The recorded **onset** is when the series actually broke from baseline, not

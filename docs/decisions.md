@@ -127,3 +127,19 @@ A span up to two minutes behind the newest one counts on the next tick, a later 
 On a million generated spans in about 30 minutes, a steady tick went from 1.1 to 0.5 s of ClickHouse CPU without `span.kind` and from 1.4 to 0.3 s with it. The first tick after a start costs the same as before. At most a million buckets are kept, about 70 MB. A tenant that does not fit, or has a service with more than 100 dependencies, is read in full every time.
 
 Rejected: materialized views and rollup tables, because the cache was enough and they count replayed spans twice.
+
+## D17 A baseline is ten minutes, chosen this time
+
+The detector was meant to look back 15 minutes, but the old cap of 720 samples cut that to about 10.5 for series reported every second. Time-bounded windows (D14) restored the full 15, and four `carts_f4` faults that used to be found were missed: the noise of the recordings' first minutes stayed in the baseline and widened it.
+
+An offline comparison on all 375 development cases, metrics only:
+
+| Baseline | False alarms/h | Detected | First alarm on the faulty service |
+| --- | --- | --- | --- |
+| 6 min | 2.1 | 100% | 66.4% |
+| 8 min | 1.6 | 99.5% | 67.7% |
+| 10 min | 1.4 | 98.9% | 68.5% |
+| 12 min | 1.4 | 98.7% | 67.5% |
+| 15 min | 1.4 | 97.3% | 67.5% |
+
+The differences are small. Ten minutes is a middle, not a clear winner. Slow series still reach back up to 30 minutes for their ten samples. Root-cause analysis keeps its own 15 minutes, because ten made no difference where a service graph exists.

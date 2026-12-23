@@ -109,7 +109,8 @@ public class ClickHouseSpanSeriesSource {
         if (newestEnds.getOrDefault(tenantId, Long.MAX_VALUE) < onsetMillis) {
             return List.of();
         }
-        long from = onsetMillis - 2 * lookbackMillis - LONG_CALL_MILLIS;
+        long from =
+                onsetMillis - Math.max(lookbackMillis, RedisSeriesStatsSource.SPARSE_REACH_MILLIS) - LONG_CALL_MILLIS;
         long started = Math.floorDiv(from, SpanSeries.BUCKET_MILLIS) * SpanSeries.BUCKET_MILLIS;
         List<SpanBucket> buckets = refreshed(tenantId, started, nowMillis);
         if (buckets == null) {

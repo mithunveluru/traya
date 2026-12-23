@@ -29,7 +29,8 @@ class DetectionLoop {
 
     private static final Logger log = LoggerFactory.getLogger(DetectionLoop.class);
     private static final long RECENT_WINDOW_MILLIS = 90_000;
-    private static final long LOOKBACK_MILLIS = 15 * 60_000;
+    // longer keeps the noise of a start or a deploy in what counts as normal
+    private static final long LOOKBACK_MILLIS = 10 * 60_000;
     private static final long STATE_TTL_MILLIS = 2 * 60 * 60_000;
     private static final int MAX_PENDING = 1_000;
 

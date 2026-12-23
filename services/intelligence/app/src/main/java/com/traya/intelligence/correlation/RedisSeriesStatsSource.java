@@ -24,6 +24,9 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
     private static final int MIN_WINDOW_SAMPLES = 3;
     // ten samples of a series reported every second are ten seconds, too short to know what is normal
     private static final long MIN_BASELINE_MILLIS = 5 * 60_000;
+    /** How far back a series too slow to fill its baseline within the lookback may reach. */
+    static final long SPARSE_REACH_MILLIS = 30 * 60_000;
+
     // bounds how much one reply holds in memory
     private static final int SERIES_PER_READ = 200;
 
@@ -61,7 +64,8 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
                 }
             }
             if (!sparse.isEmpty()) {
-                var wide = read(tenantId, sparse, onsetMillis, onsetMillis - 2 * lookbackMillis);
+                var wide = read(
+                        tenantId, sparse, onsetMillis, onsetMillis - Math.max(lookbackMillis, SPARSE_REACH_MILLIS));
                 for (int s = 0; s < sparse.size(); s++) {
                     addStats(stats, sparse.get(s), wide.get(s), onsetMillis, lookbackMillis, locate, true);
                 }
