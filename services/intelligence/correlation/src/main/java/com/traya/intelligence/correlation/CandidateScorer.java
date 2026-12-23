@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The four-term scorer (ARCHITECTURE §3.3), a pure function of the symptom,
@@ -34,12 +35,19 @@ public final class CandidateScorer {
         // providers = what the symptom service (transitively) calls; failures flow provider → consumer
         Set<String> providers = graph.downstream(symptom.tenantId(), symptom.service(), 2);
         Set<String> consumers = graph.upstream(symptom.tenantId(), symptom.service(), 2);
+        // a failed call is proof of the dependency, also where the graph has no edge for it
+        Set<String> called = candidates.stream()
+                .filter(c -> c.caller().equals(symptom.service()) || providers.contains(c.caller()))
+                .map(Candidate::service)
+                .filter(service -> !service.equals(symptom.service()))
+                .collect(Collectors.toSet());
+        called.addAll(providers);
         List<ScoredCandidate> scored = new ArrayList<>();
         for (Candidate candidate : candidates) {
             double temporal = temporal(symptom.onsetMillis(), candidate.timestampMillis(), settleMillis);
-            double topological = topological(symptom, candidate, providers, consumers);
+            double topological = topological(symptom, candidate, called, consumers);
             double strength = strength(candidate);
-            double directionality = directionality(symptom, candidate, providers, consumers);
+            double directionality = directionality(symptom, candidate, called, consumers);
             double score = weights.temporal() * temporal
                     + weights.topological() * topological
                     + weights.strength() * strength

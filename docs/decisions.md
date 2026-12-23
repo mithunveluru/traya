@@ -110,11 +110,19 @@ Known limits: pods told apart only by resource attributes share a series, a seri
 
 Failed spans used to count against the service that sent them. In FluxLimit that blamed the app for a paused Redis in five of five runs. In the RE3 development cases it blamed `checkoutservice` for calls to a broken `emailservice`, which cost five answers when told the fault time.
 
-A span whose own child failed is now skipped, because it only passes the failure on. A failed call counts against, in this order: the service that has a child span under it, `peer.service` or the database it names, the one service where calls of that name go when they work, and the server address. A span that is not a call counts against its own service, as before.
+A span whose own child failed is now skipped, because it only passes the failure on, unless a retry of that child worked. A failed call counts against, in this order: the one service that has a child span under it, `peer.service` or the database it names, the one service where calls of that name go when they work, and the server address. A message that could not be sent counts against the broker. A span that is not a call counts against its own service, as before, and so does a request the callee rejected (HTTP 4xx except 408, 425 and 429, and the gRPC codes that a server does not count as its own error).
+
+The service called counts as a dependency of the caller when scoring, even if the graph has no edge for it.
+
+Every failed span is counted, but at most 50 of each name are traced to their origin, for the 40 most frequent names. The first version joined all of them: on three million spans with half of them failed it ran out of memory at 1.2 GB. This one takes about 4 s and 120 MB there, and the same when 4% fail.
 
 This moved up from Phase 3, because Phase 2 could not pass without it.
 
-Known limits: a caller that sends bad requests is not blamed for the errors it gets back, and a callee that sent no spans and is not named in the call is only found if the same call worked within the lookback.
+Known limits:
+
+- A callee that sent no spans and is not named in the call is only found if the same call worked within the lookback
+- A call that fails inside the caller, such as a DNS error or an empty connection pool, still counts against the callee
+- Without `span.kind`, a function that does nothing but call one service looks the same as the call itself, so its own bug counts against that service
 
 Rejected: blaming both ends, since the caller then ties with the cause; and weighing failed spans less, which hides the evidence.
 

@@ -130,6 +130,7 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
             candidates.add(new Candidate(
                     Candidate.Type.TRACE,
                     group.service(),
+                    group.caller(),
                     group.caller().isEmpty()
                             ? group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'"
                             : group.errorCount() + " failed '" + group.spanName() + "' calls on " + group.service()

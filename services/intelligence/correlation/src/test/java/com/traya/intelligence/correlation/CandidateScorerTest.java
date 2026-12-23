@@ -90,6 +90,15 @@ class CandidateScorerTest {
         assertThat(ranked.get(0).score()).isGreaterThan(ranked.get(1).score());
     }
 
+    @Test
+    void aFailedCallMakesItsTargetAProviderWithoutAnEdgeInTheGraph() {
+        Candidate named = new Candidate(
+                Candidate.Type.TRACE, "api.bank.test", "checkout", "failed calls", ONSET - 60_000, 6, "r");
+        List<ScoredCandidate> ranked = new CandidateScorer(ScoringWeights.DEFAULT)
+                .score(SYMPTOM, List.of(named, metric("payment", ONSET - 60_000, 6)), graph(), SETTLE);
+        assertThat(ranked.get(0).score()).isEqualTo(ranked.get(1).score());
+    }
+
     /** But a deploy on the victim itself stays a first-class suspect. */
     @Test
     void changeOnTheVictimServiceRemainsAStrongCandidate() {
