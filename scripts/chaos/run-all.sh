@@ -16,5 +16,4 @@ bash "$HERE/store-outage.sh"
 
 echo
 printf '\033[32m✓ chaos suite passed\033[0m\n'
-echo "Also covered — Redis slowdown survival + correct RCA: scripts/scenarios/fluxlimit-redis-slowdown.sh"
 echo "Also covered — ClickHouse-outage pause/replay, DLQ, dedup, graph decay: gradle integration tests"

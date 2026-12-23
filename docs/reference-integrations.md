@@ -5,7 +5,8 @@ integrates the same way and gets the same explainable RCA, with **zero
 Traya-specific code in the integrated service**. Traya is fed nothing but
 standard OTLP.
 
-FluxLimit is the **implemented, self-asserting reference**. FlowSight and
+FluxLimit is the **implemented, self-asserting reference**, though Traya has not
+passed it on the public code yet. FlowSight and
 ClearClause are documented against the same pattern; their scenarios are
 adapted to their real (surveyed) architectures below.
 
@@ -17,8 +18,8 @@ Six steps, none of which touch Traya's code:
 
 1. **Export OTLP to the gateway.** Point traces and metrics at the telemetry
    gateway (`http://<host>:8085/v1/{traces,metrics}`, or gRPC `:4317`) with
-   `Authorization: Bearer <ingest-token>`. Use the OTel SDK (FluxLimit) or the
-   OTel Java agent / `opentelemetry-instrument` (zero-code) — Traya can't tell
+   `Authorization: Bearer <ingest-token>`. Use the OTel SDK or the
+   OTel Java agent (FluxLimit) / `opentelemetry-instrument` (zero-code) — Traya can't tell
    the difference.
 2. **Trace the failing hop as a distinct service.** The dependency graph is
    built from parent→child span pairs across services. Make the fault-prone
@@ -38,6 +39,10 @@ Six steps, none of which touch Traya's code:
    the true source. `scripts/scenarios/lib.sh::assert_top_hypothesis` does this.
 
 ### Hard-won principles (learned building FluxLimit, now general)
+
+These and the two fixes below came from an earlier, unpublished FluxLimit
+integration with hand-made gauges and a second `redis` SDK. The numbers quoted
+are from that setup, not from the public code.
 
 - **Only mark the *faulting* service's spans `ERROR`.** A 429 is the expected
   rate-limit response, not a server fault; error status belongs on the hop that
@@ -95,8 +100,7 @@ dependency chain. The original first-breach logic remains as the fallback for
 single-service incidents that have no victim row.
 
 This is what let the last withheld signal — `redis.command.duration` — be
-restored. **FluxLimit now emits every signal it has**; nothing is omitted to
-make the RCA come out right.
+restored. Nothing was omitted to make the RCA come out right.
 
 Pinned by `RcaFlowIntegrationTest.incidentIsAnalyzedFromItsVictimEvenWhenTheProviderBreachedFirst`,
 which seeds exactly that race (provider `detect` at seq 1, victim `attach` at
@@ -105,47 +109,72 @@ the source role fails it.
 
 ---
 
-## FluxLimit — Redis slowdown (implemented ✓)
+## FluxLimit — Redis slowdown (implemented, not passing yet)
 
 **Shape:** Java rate-limiter library; the runnable `examples/spring-boot` app
 is the integration surface. Redis-backed token buckets, fail-closed.
 
-**Instrumentation** (`examples/spring-boot`, all additive, behind config):
-- `TrayaTelemetry` — two OTel SDKs (`fluxlimit`, `redis`) exporting OTLP to the
-  gateway.
-- `RedisTelemetryStore` — decorates the store: a `fluxlimit` client span whose
-  child `redis` server span carries the errored hop when a command exceeds the
-  timeout. Gives the `fluxlimit → redis` edge and the source evidence.
-- `HttpTelemetryFilter` — roots each request in a `fluxlimit` span, emits
-  `fluxlimit.rate_limited` (the 429 gauge), `fluxlimit.requests` (throughput,
-  a co-symptom) and `process.cpu.utilization`.
-- `redis.command.duration` — mean command latency on the `redis` service, the
-  same telemetry a Redis exporter would emit. It may breach before the 429s it
-  causes; the victim-perspective fix below is what makes that safe to emit.
+**Setup:** the public example at a pinned commit, unmodified.
 
-**Scenario** (`scripts/scenarios/fluxlimit-redis-slowdown.sh`): warm up healthy
+- `scripts/scenarios/fluxlimit-redis.init.gradle.kts` puts the `fluxlimit-redis`
+  module on the example's classpath from outside the checkout
+- Application properties switch the Redis store on, set a 100 ms command
+  timeout and fail closed. The limit is raised from 5 to 100 per 10 s, because
+  the example's own value rejects most of the healthy traffic
+- The OpenTelemetry Java agent, pinned by version and sha256, with only
+  `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` and
+  `OTEL_EXPORTER_OTLP_HEADERS` set. Everything else is the agent's default
+
+**Scenario** (`scripts/scenarios/fluxlimit-redis-slowdown.sh`): 70 s of healthy
 traffic → `CLIENT PAUSE` the dedicated Redis for ~110 s → Redis commands exceed
-the 100 ms timeout → fail-closed → 429 storm.
+the timeout → fail-closed → 429 storm → up to 240 s for the diagnosis.
 
-**Traya's verdict (real run):**
-- Symptom: analysed from `fluxlimit`, the **victim** — even on runs where a
-  Redis- or CPU-side series breached first.
-- Top hypothesis: **`637 error spans in redis 'EVAL'` — score 0.873** → Redis is the **source**.
-- Negative evidence: `process.cpu.utilization normal (z=-1.4) on fluxlimit — not resource-bound`.
+### What the agent sends
 
-**Traya changes required:** one general detection rule (`overload`, on
-`*rate_limited*`), and the scoring correction described above — both general
-fixes, neither scenario-specific tuning.
+Captured from agent 2.34.0 with a local OTLP receiver in place of the gateway.
+Metrics go out every 60 s over `http/protobuf`; sums and histograms are
+cumulative.
 
-**Repeatability:** the script calls `reset_scenario_state fluxlimit redis`
-before it starts, clearing this tenant's incidents, its own services'
-telemetry, and their detector windows. Without that, a second run inside the
-~16-minute correlation window inherits the first run's spans and can reach a
-wrong conclusion. Scoped to the scenario's own services — never a blanket wipe.
+| Signal | Healthy | Redis paused |
+| --- | --- | --- |
+| server span `GET /api/search` | 200, p50 27 ms | 94% are 429, status stays unset |
+| client span `EVALSHA`, `db.system=redis` | no errors, p50 7 ms | 88% `ERROR` with a `CancellationException`, p50 101 ms |
+| requests with an `EVALSHA` child | all | about half; FluxLimit skips Redis for a moment after each failure |
+| `http.server.request.duration` (histogram, s) | one series, status 200 | a second series, status 429 |
+| `jvm.*` | steady | steady |
 
-**Automation:** `.github/workflows/integration.yml` runs this weekly and on
-demand. Set the repository variable `FLUXLIMIT_REPO` to point at a FluxLimit
-checkout; without it the job reports a skip rather than passing on nothing.
+- There is no Redis metric and no 429 gauge. The agent's metrics are
+  `http.server.request.duration`, `jvm.*` and its own exporter counters
+- Every span and metric belongs to `fluxlimit`. Redis appears only as an
+  attribute on the client spans, so Traya's graph gets the edge
+  `fluxlimit → db:redis` but no telemetry is stored under `db:redis`
+
+### Why the current engine is expected to miss it
+
+1. **No incident opens.** Detection reads metrics only and needs 10 samples
+   older than 90 s. One export a minute gives an ordinary series about 7 samples
+   in the whole run. The series that do reach 10 are JVM ones, which stay
+   steady, and at best `http.server.request.duration`, which gets there in
+   the last minute and stays under the threshold because it is a cumulative total.
+2. **Redis could not be named anyway.** Candidates are described by the service
+   that emitted them, so the failed calls would read
+   `N error spans in fluxlimit 'EVALSHA'`, which does not name Redis.
+
+The first point was checked by running a Python port of the detector over the
+capture; the second is from reading the correlation code. Neither is a run
+against Traya itself.
+
+**Repeatability:** the script calls `reset_scenario_state fluxlimit`, which
+clears the tenant's incidents and this service's telemetry and detector windows.
+Intelligence also keeps detector and graph state in memory, so repeated runs go
+through `scripts/scenarios/repeat.sh`, which gives each run its own tenant.
+
+**Exit status:** 0 is the right diagnosis, 1 is a wrong or missing one, 2 means
+the run broke before there was anything to judge.
+
+**Automation:** `.github/workflows/integration.yml` runs it weekly and on
+demand, with a `runs` input for repeats on one stack. It prints the pass count
+and uploads the logs.
 
 ---
 
@@ -215,6 +244,6 @@ scripts/scenarios/fluxlimit-redis-slowdown.sh
 ```
 
 Requires the gateway (`:8085`), stream-processor, and intelligence (`:8083`)
-running, Docker, and a local checkout of FluxLimit (`FLUXLIMIT_DIR`, default
-`~/Projects/fluxlimit`). The script provisions its own Redis, runs the fault,
-and exits non-zero if Traya's diagnosis doesn't name Redis.
+running, Docker and Java 21. The script downloads FluxLimit and the agent into
+`~/.cache/traya-scenarios` (`SCENARIO_CACHE` moves it), provisions its own Redis,
+runs the fault, and exits non-zero if Traya's diagnosis doesn't name Redis.

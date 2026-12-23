@@ -1,0 +1,45 @@
+# Decisions
+
+Newest last. Each entry says what, why and what was rejected.
+
+## D1 Start from the audited commit
+
+Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work. A database that already has `V10` refuses a lower number, so parallel work must be renumbered if it lands later.
+
+## D2 Accelerated replay with an injected clock
+
+Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence will read time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
+
+Rejected: shifting timestamps only (too slow), and calling detection as a library (skips the gateway, Kafka and the stores, which is what needs testing).
+
+## D3 One tenant per benchmark case
+
+Detector windows, the dependency graph, incidents and correlation are all keyed by tenant, so a fresh tenant isolates each case and allows several to run side by side on one stack.
+
+Rejected: wiping the stores between cases (slow, and consumers keep state in memory).
+
+## D4 Split by service and fault, not by run
+
+Repeated runs of the same fault can be close to identical; two `front-end_f2` runs in RE3 Sock Shop carry the same root-cause log line. All runs of one system, service and fault go to the same side of the split.
+
+Rejected: a random split over cases (leaks near-duplicates into held-out).
+
+## D5 Pin the benchmark version
+
+RCAEval is pinned to Zenodo record `14590730`, which is what the general record `14504480` resolves to, with MD5 checked on download.
+
+## D6 Heavy runs happen on GitHub Actions
+
+The full stack plus the OpenTelemetry Demo needs more memory and disk than the development machine has free. Unit tests run locally; full replays, chaos runs and the live demo run in workflows, which also makes the numbers rerunnable by anyone.
+
+## D7 Testcontainers 1.21.4
+
+Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. It is set through `testcontainers.version` in the root build, because Spring Boot's dependency management overrides the version a module asks for.
+
+Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
+
+## D9 The FluxLimit scenario uses public code and agent defaults
+
+The scenario runs FluxLimit's public example at a pinned commit with the stock OpenTelemetry Java agent, pinned by version and sha256. A Gradle init script adds the Redis module, so the checkout stays unmodified. The export interval, temporality and metric names are the agent's defaults, because a setup tuned to the detector would only show that Traya can diagnose telemetry made for it. The current engine is expected to fail; that is the baseline.
+
+Rejected: publishing the hand-made gauges, and shortening the 60 s export interval to give the detector more samples.
