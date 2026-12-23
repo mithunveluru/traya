@@ -90,7 +90,7 @@ data volume.
   ClickHouse outage mid-ingest pauses consumers with offsets uncommitted and
   replays on recovery with zero loss, verified by the chaos suite.
 - **Automatic detection** — ordered rules with sustain windows, evaluated
-  against robust statistics (median + MAD baselines). No ML in the critical
+  against robust statistics (robust baselines). No ML in the critical
   path: on day one there are no labels, and unsupervised anomaly detection
   without a feedback loop relocates false positives rather than removing them.
 - **Incident grouping** — one failure produces one incident, not forty alerts.
