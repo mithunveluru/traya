@@ -34,6 +34,8 @@ The running intelligence service: schedules detection, stores incidents and cons
 - Counters become rates and histograms become `.count` rates plus `.p95`, or `.mean` without buckets, when a window is read (`SampleConversion`). Nothing converted is stored
 - The interval in which a counter restarts has no rate, so a restart cannot breach
 - Detection judges each attribute set on its own but reports per metric: it breaches with the first set and recovers with the last. The set is named in the breach reason, never in the metric name
+- A firing set that goes silent still counts as firing for `traya.incident.stale-firing-ms`, the time after which the sweep settles its incident
+- A series that still fires when no incident holds it breaches again, with its first onset. One closed in the database by setting only its `status` stays closed until the series recovers or goes silent
 - A tick reads only series with a sample in the recent window
 - Window chunks once read are kept in memory while their size in Redis is unchanged, until they pass `DetectorWindows.RETENTION`, about 200 MB at most. It is only a cache: Redis stays the source and a restart loses nothing
 

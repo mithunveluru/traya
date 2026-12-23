@@ -131,12 +131,16 @@ public class IncidentService {
         }
     }
 
-    /** Keeps a still-firing series from ageing out of the sweep. */
-    public void touchFiring(String tenantId, String service, String metric) {
-        jdbc.update(
+    /**
+     * Keeps a still-firing series from ageing out of the sweep. False when no incident holds it any more. The status of
+     * the incident is left out on purpose: one closed by hand keeps its firing series, so it does not come straight back.
+     */
+    public boolean touchFiring(String tenantId, String service, String metric) {
+        int held = jdbc.update(
                 "UPDATE incident_series SET last_fired_at = ? WHERE series_key = ? AND firing",
                 Timestamp.from(clock.instant()),
                 tenantId + ":" + service + ":" + metric);
+        return held > 0;
     }
 
     private void openIncident(

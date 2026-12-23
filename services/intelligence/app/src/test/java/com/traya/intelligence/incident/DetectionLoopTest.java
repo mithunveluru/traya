@@ -22,6 +22,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +39,7 @@ class DetectionLoopTest {
     private static final long TICK = 15_000;
     private static final long MINUTE = 60_000;
     private static final long FAULT = 40 * MINUTE;
+    private static final long STALE_FIRING = 5 * MINUTE;
 
     /** {@code valueAt} takes milliseconds since the start of the replay. */
     private record Series(long intervalMillis, LongFunction<Signal> pointAt) {
@@ -90,6 +92,10 @@ class DetectionLoopTest {
     private final List<Series> series = new ArrayList<>();
     private final List<String> breaches = new ArrayList<>();
     private final List<String> recoveries = new ArrayList<>();
+    /** The firing rows of open incidents: metric to when it was last known to fire. */
+    private final Map<String, Long> held = new HashMap<>();
+
+    private final List<Long> onsets = new ArrayList<>();
     private boolean postgresDown;
     private int lostRecoveries;
     private double peakZ;
@@ -98,24 +104,36 @@ class DetectionLoopTest {
 
     @BeforeEach
     void wire() throws Exception {
-        doAnswer(call -> breaches.add(String.format(
-                        Locale.ROOT,
-                        "%s at %ds z=%.2f (%s)",
-                        call.getArgument(2),
-                        now / 1000,
-                        call.<Double>getArgument(3),
-                        call.getArgument(5))))
+        doAnswer(call -> {
+                    failWhenPostgresIsDown();
+                    held.put(call.getArgument(2), now);
+                    onsets.add(call.getArgument(4));
+                    return breaches.add(String.format(
+                            Locale.ROOT,
+                            "%s at %ds z=%.2f (%s)",
+                            call.getArgument(2),
+                            now / 1000,
+                            call.<Double>getArgument(3),
+                            call.getArgument(5)));
+                })
                 .when(incidents)
                 .handleBreach(any(), any(), any(), anyDouble(), anyLong(), any());
         doAnswer(call -> {
                     if (postgresDown) {
                         lostRecoveries++;
-                        throw new DataAccessResourceFailureException("postgres down");
                     }
+                    failWhenPostgresIsDown();
+                    held.remove(call.<String>getArgument(2));
                     return recoveries.add(call.getArgument(2) + " at " + now / 1000 + "s");
                 })
                 .when(incidents)
                 .handleRecovery(any(), any(), any());
+        doAnswer(call -> {
+                    failWhenPostgresIsDown();
+                    return held.computeIfPresent(call.getArgument(2), (metric, last) -> now) != null;
+                })
+                .when(incidents)
+                .touchFiring(any(), any(), any());
 
         SeriesStatsSource stats = windows.stats();
         SeriesStatsSource observed = (tenant, services, onset, lookback) -> {
@@ -136,7 +154,14 @@ class DetectionLoopTest {
                 RuleSet.parse(rules),
                 incidents,
                 clock,
-                new SimpleMeterRegistry());
+                new SimpleMeterRegistry(),
+                STALE_FIRING);
+    }
+
+    private void failWhenPostgresIsDown() {
+        if (postgresDown) {
+            throw new DataAccessResourceFailureException("postgres down");
+        }
     }
 
     private void runUntil(long end) {
@@ -153,6 +178,8 @@ class DetectionLoopTest {
                     }
                 }
             }
+            // what sweepStaleFiringSeries does
+            held.values().removeIf(last -> now - last > STALE_FIRING);
             try {
                 loop.tick();
             } catch (RuntimeException e) {
@@ -355,5 +382,67 @@ class DetectionLoopTest {
 
     private static List<Long> slowBetween(long t, long from, long to) {
         return t < from || t >= to ? List.of(97L, 3L, 0L, 0L) : List.of(0L, 0L, 100L, 0L);
+    }
+
+    @Test
+    void aSetThatIsSilentWhileAnotherRecoversKeepsTheIncidentOpen() {
+        long silent = FAULT + 5 * MINUTE;
+        long back = FAULT + 10 * MINUTE;
+        series.add(silentBetween(silent, back, latency("/a", 15_000, t -> slowBetween(t, FAULT, 2 * FAULT))));
+        series.add(latency("/b", 15_000, t -> slowBetween(t, FAULT, FAULT + 7 * MINUTE)));
+
+        runUntil(FAULT + 25 * MINUTE);
+
+        assertThat(recoveries).isEmpty();
+        assertThat(breaches).hasSize(1);
+    }
+
+    @Test
+    void aSetSilentForLongerThanTheSweepAllowsDoesNotHoldBackARecovery() {
+        series.add(until(FAULT + 5 * MINUTE, latency("/a", 15_000, t -> slowBetween(t, FAULT, 2 * FAULT))));
+        series.add(latency("/b", 15_000, t -> slowBetween(t, FAULT, FAULT + 15 * MINUTE)));
+
+        runUntil(FAULT + 20 * MINUTE);
+
+        assertThat(breaches).hasSize(1);
+        assertThat(recoveries).hasSize(1);
+    }
+
+    @Test
+    void aSeriesStillBrokenAfterItsIncidentWasSweptBreachesAgain() {
+        long silent = FAULT + 5 * MINUTE;
+        long back = FAULT + 13 * MINUTE;
+        series.add(silentBetween(silent, back, latency("/a", 15_000, t -> slowBetween(t, FAULT, 2 * FAULT))));
+        runUntil(back);
+        assertThat(breaches).hasSize(1);
+        assertThat(held).as("incidents after the silence").isEmpty();
+
+        runUntil(FAULT + 28 * MINUTE);
+
+        assertThat(breaches).hasSize(2);
+        assertThat(onsets.get(1)).as("onset of the same fault").isEqualTo(onsets.get(0));
+    }
+
+    @Test
+    void aBreachThatWaitsForPostgresIsStoredOnce() {
+        series.add(latency("/a", 15_000, t -> slowBetween(t, FAULT, 2 * FAULT)));
+        doThrow(new DataAccessResourceFailureException("rejected"))
+                .doThrow(new DataAccessResourceFailureException("rejected"))
+                .doThrow(new DataAccessResourceFailureException("rejected"))
+                .doAnswer(call -> {
+                    held.put(call.getArgument(2), now);
+                    return breaches.add(call.getArgument(2));
+                })
+                .when(incidents)
+                .handleBreach(any(), any(), any(), anyDouble(), anyLong(), any());
+
+        runUntil(FAULT + 10 * MINUTE);
+
+        assertThat(breaches).hasSize(1);
+    }
+
+    private static Series silentBetween(long from, long to, Series s) {
+        return new Series(
+                s.intervalMillis(), t -> t < from || t >= to ? s.pointAt().apply(t) : null);
     }
 }

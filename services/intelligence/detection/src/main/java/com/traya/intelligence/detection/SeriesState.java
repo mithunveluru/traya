@@ -30,9 +30,15 @@ public final class SeriesState {
     private Phase phase = Phase.NORMAL;
     private long firstBreachMillis;
     private DoubleUnaryOperator baselineBeforeBreach;
+    private Transition.Fired fired;
 
     public Phase phase() {
         return phase;
+    }
+
+    /** The breach that is firing, as it was first reported; null unless {@link Phase#FIRING}. */
+    public Transition.Fired fired() {
+        return fired;
     }
 
     /**
@@ -56,12 +62,14 @@ public final class SeriesState {
                     phase = Phase.NORMAL;
                 } else if (nowMillis - firstBreachMillis >= rule.forMillis()) {
                     phase = Phase.FIRING;
-                    return Optional.of(new Transition.Fired(firstBreachMillis, z, "|z|>=" + rule.zThreshold()));
+                    fired = new Transition.Fired(firstBreachMillis, z, "|z|>=" + rule.zThreshold());
+                    return Optional.of(fired);
                 }
             }
             case FIRING -> {
                 if (!breach || nowMillis - firstBreachMillis >= MAX_FIRING_MILLIS) {
                     phase = Phase.NORMAL;
+                    fired = null;
                     return Optional.of(new Transition.Recovered());
                 }
             }
