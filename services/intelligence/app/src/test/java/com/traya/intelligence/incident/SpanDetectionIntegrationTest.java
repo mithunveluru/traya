@@ -132,6 +132,7 @@ class SpanDetectionIntegrationTest {
         doAnswer(call -> breaches.add(call.getArgument(1) + " " + call.getArgument(2)))
                 .when(incidents)
                 .handleBreach(any(), any(), any(), anyDouble(), anyLong(), any());
+        when(incidents.touchFiring(any(), any(), any())).thenReturn(true);
         Clock clock = mock(Clock.class);
         when(clock.millis()).thenAnswer(call -> T0 + now);
         String rules;
@@ -145,7 +146,8 @@ class SpanDetectionIntegrationTest {
                 RuleSet.parse(rules),
                 incidents,
                 clock,
-                meters);
+                meters,
+                5 * MINUTE);
         for (now = from; now <= to; now += 15 * SECOND) {
             loop.tick();
         }

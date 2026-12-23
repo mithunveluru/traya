@@ -161,6 +161,25 @@ class IncidentEngineIntegrationTest {
         assertThat(statusOf("inc_live")).isEqualTo("open");
     }
 
+    @Test
+    void aSweptSeriesIsNoLongerHeldByAnIncident() {
+        seedOpenIncident("inc_swept", "tnt_sweep:svc:swept", 6.0, 10 * 60_000);
+        assertThat(incidents.touchFiring("tnt_sweep", "svc", "never_fired")).isFalse();
+
+        incidents.sweepStaleFiringSeries();
+
+        assertThat(incidents.touchFiring("tnt_sweep", "svc", "swept")).isFalse();
+    }
+
+    // there is no button for it, but someone may close an incident in the database: it must not come straight back
+    @Test
+    void aSeriesWhoseIncidentWasClosedByHandIsStillHeld() {
+        seedOpenIncident("inc_closed", "tnt_sweep:svc:closed", 6.0, 0);
+        jdbc.update("UPDATE incidents SET status = 'resolved', resolved_at = now() WHERE id = 'inc_closed'");
+
+        assertThat(incidents.touchFiring("tnt_sweep", "svc", "closed")).isTrue();
+    }
+
     // recovery resolves without any in-process bookkeeping, and the peak outlives it
     @Test
     void recoveryResolvesTheIncidentAndKeepsThePeakForSeverity() {

@@ -9,14 +9,28 @@ import java.util.Set;
  */
 public interface SeriesStatsSource {
 
-    /** {@code attributes} tells apart the series of one metric, empty when there is only one. */
+    /**
+     * {@code attributes} tells apart the series of one metric, empty when there is only one. {@code histogramCount}
+     * marks how often a histogram was recorded, which its name alone does not tell.
+     */
     record SeriesZ(
             String service,
             String metricName,
             String attributes,
             double recentMedian,
             RobustStats.Baseline baseline,
-            long firstAnomalousMillis) {
+            long firstAnomalousMillis,
+            boolean histogramCount) {
+
+        public SeriesZ(
+                String service,
+                String metricName,
+                String attributes,
+                double recentMedian,
+                RobustStats.Baseline baseline,
+                long firstAnomalousMillis) {
+            this(service, metricName, attributes, recentMedian, baseline, firstAnomalousMillis, false);
+        }
 
         public SeriesZ(
                 String service,
@@ -25,6 +39,10 @@ public interface SeriesStatsSource {
                 RobustStats.Baseline baseline,
                 long firstAnomalousMillis) {
             this(service, metricName, "", recentMedian, baseline, firstAnomalousMillis);
+        }
+
+        public SeriesZ asHistogramCount() {
+            return new SeriesZ(service, metricName, attributes, recentMedian, baseline, firstAnomalousMillis, true);
         }
 
         public double z() {

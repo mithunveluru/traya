@@ -57,6 +57,11 @@ final class SampleConversion {
         return converted;
     }
 
+    /** Whether {@code metric} among the converted names is how often the histogram in {@code samples} was recorded. */
+    static boolean isHistogramCount(String metric, List<WindowSample> samples) {
+        return metric.endsWith(".count") && samples.stream().anyMatch(s -> s.histogram() != null);
+    }
+
     private static void add(Map<String, List<Value>> converted, String metric, long millis, double value) {
         converted.computeIfAbsent(metric, m -> new ArrayList<>()).add(new Value(millis, value));
     }
