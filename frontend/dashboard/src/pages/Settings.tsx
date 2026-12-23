@@ -1,29 +1,51 @@
-import { useEffect, useState } from "react";
-import { api, tokenStore, type Settings as EngineSettings } from "../api";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
+import { api, tokenStore, type DetectionRule } from "../api";
 import {
   Button,
   Card,
   CardSkeleton,
+  DataTable,
   ErrorState,
   PageHeader,
   Section,
-  Table,
-  Td,
-  Th,
-  Tr,
 } from "../components/ui";
 import { clearPrefs, useFavourites, useRecents } from "../lib/prefs";
+import { readClaims } from "../lib/session";
+import NotificationSettings from "../components/NotificationSettings";
 
-/** Claims are display-only here; the server derives tenant and role itself. */
-function readClaims(token: string | null): { tenant?: string; role?: string; exp?: number } {
-  if (!token) return {};
-  try {
-    const [, payload] = token.split(".");
-    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-  } catch {
-    return {};
-  }
-}
+const ruleColumns: ColumnDef<DetectionRule>[] = [
+  {
+    id: "name",
+    accessorKey: "name",
+    header: "Detection rule",
+    enableHiding: false,
+    cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span>,
+  },
+  {
+    id: "metric",
+    accessorKey: "metric",
+    header: "Metric",
+    cell: ({ row }) => (
+      <span className="font-mono text-[12.5px] text-ink-2">{row.original.metric}</span>
+    ),
+  },
+  {
+    id: "z",
+    accessorKey: "z",
+    header: "z",
+    size: 80,
+    cell: ({ row }) => <span className="tnum text-ink-2">{row.original.z}</span>,
+  },
+  {
+    id: "sustain",
+    accessorKey: "for_seconds",
+    header: "Sustain",
+    size: 100,
+    cell: ({ row }) => <span className="tnum text-ink-2">{row.original.for_seconds}s</span>,
+  },
+];
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -35,25 +57,21 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export default function Settings() {
-  const [engine, setEngine] = useState<EngineSettings | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem("traya_sidebar") === "collapsed",
   );
   const recents = useRecents();
   const { ids } = useFavourites();
 
-  useEffect(() => {
-    api
-      .settings()
-      .then(setEngine)
-      .catch((e) => setError(String(e)));
-  }, []);
+  const { data: engine, error } = useQuery({
+    queryKey: ["settings"],
+    queryFn: () => api.settings(),
+  });
 
   const claims = readClaims(tokenStore.get());
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Settings"
         description="Your session and local preferences, plus the live analysis configuration. Weights and rules are owned by the intelligence tier and shown here read-only, so what you see is what produced your last RCA."
@@ -114,10 +132,12 @@ export default function Settings() {
         </Card>
       </Section>
 
+      <NotificationSettings />
+
       <Section title="Analysis engine" hint="read-only">
         {error ? (
-          <ErrorState>{error}</ErrorState>
-        ) : engine === null ? (
+          <ErrorState>{String(error)}</ErrorState>
+        ) : !engine ? (
           <CardSkeleton height={200} />
         ) : (
           <div className="flex flex-col gap-4">
@@ -135,26 +155,11 @@ export default function Settings() {
             </Card>
 
             <Card className="overflow-hidden">
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Detection rule</Th>
-                    <Th>Metric</Th>
-                    <Th className="w-[80px]">z</Th>
-                    <Th className="w-[100px]">Sustain</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {engine.rules.map((rule) => (
-                    <Tr key={rule.name}>
-                      <Td className="font-medium text-ink">{rule.name}</Td>
-                      <Td className="font-mono text-[12.5px] text-ink-2">{rule.metric}</Td>
-                      <Td className="tnum text-ink-2">{rule.z}</Td>
-                      <Td className="tnum text-ink-2">{rule.for_seconds}s</Td>
-                    </Tr>
-                  ))}
-                </tbody>
-              </Table>
+              <DataTable
+                data={engine.rules}
+                columns={ruleColumns}
+                caption="Detection rules the engine evaluates"
+              />
             </Card>
           </div>
         )}

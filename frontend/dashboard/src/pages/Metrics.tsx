@@ -1,51 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { LineChart } from "lucide-react";
-import { api, type ReplaySeries } from "../api";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api";
 import { Card, CardSkeleton, EmptyState, ErrorState, PageHeader } from "../components/ui";
 import { RangeSelect, Select, ServiceSelect, rangeWindow } from "../components/explore/Filters";
 import MetricChart from "../components/explore/MetricChart";
 
 /** Plot any ingested metric over a window, one line per emitting service. */
 export default function Metrics() {
-  const [names, setNames] = useState<string[]>([]);
-  const [name, setName] = useState("");
+  const [selected, setSelected] = useState("");
   const [service, setService] = useState("");
   const [range, setRange] = useState("1h");
-  const [series, setSeries] = useState<ReplaySeries[] | null>(null);
-  const [bucket, setBucket] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api
-      .metricNames(service)
-      .then((r) => {
-        setNames(r.data);
-        // keep the current selection if it survives the service filter
-        setName((current) => (current && r.data.includes(current) ? current : (r.data[0] ?? "")));
-      })
-      .catch((e) => setError(String(e)));
-  }, [service]);
+  const namesQuery = useQuery({
+    queryKey: ["metric-names", service],
+    queryFn: () => api.metricNames(service).then((r) => r.data),
+  });
+  const names = namesQuery.data ?? [];
+  // keep the current selection if it survives the service filter
+  const name = selected && names.includes(selected) ? selected : (names[0] ?? "");
 
-  const load = useCallback(() => {
-    if (!name) {
-      setSeries([]);
-      return;
-    }
-    setSeries(null);
-    setError(null);
-    api
-      .metricSeries({ name, service, ...rangeWindow(range) })
-      .then((r) => {
-        setSeries(r.series);
-        setBucket(r.bucket_seconds);
-      })
-      .catch((e) => setError(String(e)));
-  }, [name, service, range]);
+  const seriesQuery = useQuery({
+    // the window is resolved at fetch time, so "now" stays now; keying on the
+    // range label rather than the resolved bounds keeps the cache useful
+    queryKey: ["metric-series", name, service, range],
+    queryFn: () => api.metricSeries({ name, service, ...rangeWindow(range) }),
+    enabled: Boolean(name),
+  });
 
-  useEffect(load, [load]);
+  const series = name ? (seriesQuery.data?.series ?? null) : [];
+  const bucket = seriesQuery.data?.bucket_seconds ?? null;
+  const error = namesQuery.error ?? seriesQuery.error;
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Metrics"
         description="Every metric name Traya has ingested, plotted over a window. Detection runs a robust z-score against the median of this same series, so what you see here is what the detector sees."
@@ -56,7 +44,7 @@ export default function Metrics() {
         <Select
           ariaLabel="Metric"
           value={name}
-          onChange={setName}
+          onChange={setSelected}
           className="w-72"
           options={
             names.length === 0
@@ -71,7 +59,7 @@ export default function Metrics() {
       </div>
 
       {error ? (
-        <ErrorState>{error}</ErrorState>
+        <ErrorState>{String(error)}</ErrorState>
       ) : series === null ? (
         <CardSkeleton height={320} />
       ) : series.length === 0 ? (

@@ -8,7 +8,7 @@ import { Card } from "../ui";
 type NodeData = { label: string; kind: string; score?: number };
 
 const KIND: Record<string, { box: string; chip: string; label: string }> = {
-  symptom: { box: "border-crit/30 bg-[#fef3f2]", chip: "bg-crit", label: "Symptom" },
+  symptom: { box: "border-crit/30 bg-[#fbf0ee]", chip: "bg-crit", label: "Symptom" },
   candidate: { box: "border-hairline-strong bg-surface", chip: "bg-brand", label: "Hypothesis" },
   evidence: { box: "border-hairline bg-surface", chip: "bg-telemetry", label: "Evidence" },
   negative: {
@@ -82,18 +82,34 @@ export default function EvidenceGraph({
   }, [incident, analysis]);
 
   return (
-    <Card className="h-[420px] overflow-hidden">
-      <ReactFlow
-        nodes={flow.nodes}
-        edges={flow.edges}
-        nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.18 }}
-        proOptions={{ hideAttribution: true }}
-        nodesDraggable={false}
-      >
-        <Background color={color.hairlineStrong} gap={22} size={1} />
-      </ReactFlow>
-    </Card>
+    <>
+      {/* The DAG is the product's receipt for its conclusion — a canvas alone
+          would put that evidence out of reach of a screen reader entirely. */}
+      <ol className="sr-only">
+        <li>Evidence graph for {incident.title}.</li>
+        {flow.nodes.map((node) => {
+          const data = node.data as NodeData;
+          return (
+            <li key={node.id}>
+              {(KIND[data.kind] ?? KIND.evidence).label}: {data.label}
+              {data.score !== undefined && ` — score ${(data.score * 100).toFixed(0)}%`}
+            </li>
+          );
+        })}
+      </ol>
+      <Card className="h-[420px] overflow-hidden" aria-hidden>
+        <ReactFlow
+          nodes={flow.nodes}
+          edges={flow.edges}
+          nodeTypes={nodeTypes}
+          fitView
+          fitViewOptions={{ padding: 0.18 }}
+          proOptions={{ hideAttribution: true }}
+          nodesDraggable={false}
+        >
+          <Background color={color.hairlineStrong} gap={22} size={1} />
+        </ReactFlow>
+      </Card>
+    </>
   );
 }

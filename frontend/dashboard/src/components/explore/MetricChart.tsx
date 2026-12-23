@@ -1,160 +1,158 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import * as d3 from "d3";
+import { useState } from "react";
+import { scaleLinear } from "@visx/scale";
+import { LinePath } from "@visx/shape";
+import { Group } from "@visx/group";
+import { AxisBottom, AxisLeft } from "@visx/axis";
+import { GridRows } from "@visx/grid";
+import { ParentSize } from "@visx/responsive";
+import { curveMonotoneX } from "@visx/curve";
 import type { ReplaySeries } from "../../api";
+import { ChartSummary } from "../ui/chart-a11y";
 import { shortValue } from "../../lib/format";
 import { color, SERIES } from "../../lib/theme";
 
-const PAD = { left: 52, right: 16, top: 12, bottom: 24 };
+const PAD = { left: 52, right: 16, top: 12, bottom: 28 };
 const HEIGHT = 300;
 
 /**
  * Multi-series line chart on one shared axis. Every series here is the same
  * metric from a different service, so they share a scale — unlike the replay
  * lanes, where each signal has its own unit and gets its own axis.
+ *
+ * visx owns the scales, axes and grid; the crosshair is ours because it reads
+ * every series at one instant, which no off-the-shelf tooltip does.
  */
 export default function MetricChart({ series }: { series: ReplaySeries[] }) {
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(880);
+  const points = series.flatMap((s) => s.points);
+  if (points.length === 0) return null;
+
+  return (
+    <figure className="m-0">
+      <ChartSummary
+        caption="Metric values by service over the selected window"
+        series={series.map((s) => ({ label: s.service, points: s.points }))}
+      />
+      <ParentSize className="relative">
+        {({ width }) => (width > 0 ? <Plot series={series} width={width} /> : null)}
+      </ParentSize>
+    </figure>
+  );
+}
+
+function Plot({ series, width }: { series: ReplaySeries[]; width: number }) {
   const [hoverX, setHoverX] = useState<number | null>(null);
+  const points = series.flatMap((s) => s.points);
 
-  useEffect(() => {
-    if (!wrapRef.current) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(wrapRef.current);
-    return () => observer.disconnect();
-  }, []);
+  const xScale = scaleLinear<number>({
+    domain: [Math.min(...points.map((p) => p[0])), Math.max(...points.map((p) => p[0]))],
+    range: [PAD.left, Math.max(width - PAD.right, 200)],
+  });
+  const yScale = scaleLinear<number>({
+    domain: [0, Math.max(...points.map((p) => p[1]), 1)],
+    range: [HEIGHT - PAD.bottom, PAD.top],
+    nice: true,
+  });
 
-  const model = useMemo(() => {
-    const points = series.flatMap((s) => s.points);
-    if (points.length === 0) return null;
-    const x = d3
-      .scaleLinear()
-      .domain([d3.min(points, (p) => p[0]) ?? 0, d3.max(points, (p) => p[0]) ?? 1])
-      .range([PAD.left, Math.max(width - PAD.right, 200)]);
-    const y = d3
-      .scaleLinear()
-      .domain([0, d3.max(points, (p) => p[1]) ?? 1])
-      .nice()
-      .range([HEIGHT - PAD.bottom, PAD.top]);
-    const line = d3
-      .line<[number, number]>()
-      .curve(d3.curveMonotoneX)
-      .x((p) => x(p[0]))
-      .y((p) => y(p[1]));
-    return {
-      x,
-      y,
-      lines: series.map((s, i) => ({
-        series: s,
-        stroke: SERIES[i % SERIES.length],
-        path: line(s.points) ?? "",
-      })),
-    };
-  }, [series, width]);
-
-  if (!model) return null;
-
-  const readTs = hoverX == null ? null : model.x.invert(hoverX);
-  const valueAt = (points: [number, number][], ts: number): number | null => {
-    const before = points.filter((p) => p[0] <= ts);
+  const readTs = hoverX == null ? null : xScale.invert(hoverX);
+  const valueAt = (pts: [number, number][], ts: number): number | null => {
+    const before = pts.filter((p) => p[0] <= ts);
     return before.length ? before[before.length - 1][1] : null;
   };
 
   return (
     <div>
-      <div ref={wrapRef} className="relative">
-        <svg
-          width="100%"
-          height={HEIGHT}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setHoverX(e.clientX - rect.left);
-          }}
-          onMouseLeave={() => setHoverX(null)}
-        >
-          {model.y.ticks(5).map((tick) => (
-            <g key={tick}>
-              <line
-                x1={PAD.left}
-                x2={width - PAD.right}
-                y1={model.y(tick)}
-                y2={model.y(tick)}
-                stroke={color.hairline}
-              />
-              <text
-                x={PAD.left - 8}
-                y={model.y(tick) + 4}
-                textAnchor="end"
-                fill={color.ink3}
-                fontSize={11}
-                className="tnum"
-              >
-                {shortValue(tick)}
-              </text>
-            </g>
-          ))}
+      <svg
+        width="100%"
+        height={HEIGHT}
+        aria-hidden
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          setHoverX(e.clientX - rect.left);
+        }}
+        onMouseLeave={() => setHoverX(null)}
+      >
+        <GridRows
+          scale={yScale}
+          left={PAD.left}
+          width={Math.max(width - PAD.right - PAD.left, 160)}
+          numTicks={5}
+          stroke={color.hairline}
+        />
+        <AxisLeft
+          scale={yScale}
+          left={PAD.left}
+          numTicks={5}
+          hideAxisLine
+          hideTicks
+          tickFormat={(v) => shortValue(Number(v))}
+          tickLabelProps={() => ({
+            fill: color.ink3,
+            fontSize: 11,
+            textAnchor: "end",
+            dx: -8,
+            dy: 4,
+          })}
+        />
+        <AxisBottom
+          scale={xScale}
+          top={HEIGHT - PAD.bottom}
+          numTicks={6}
+          hideAxisLine
+          hideTicks
+          tickFormat={(v) => new Date(Number(v)).toISOString().slice(11, 16)}
+          tickLabelProps={() => ({ fill: color.ink3, fontSize: 11, textAnchor: "middle" })}
+        />
 
-          {model.x.ticks(6).map((tick) => (
-            <text
-              key={tick}
-              x={model.x(tick)}
-              y={HEIGHT - 6}
-              textAnchor="middle"
-              fill={color.ink3}
-              fontSize={11}
-              className="tnum"
-            >
-              {new Date(tick).toISOString().slice(11, 16)}
-            </text>
-          ))}
-
-          {model.lines.map((entry) => (
-            <path
-              key={entry.series.service}
-              d={entry.path}
-              fill="none"
-              stroke={entry.stroke}
+        <Group>
+          {series.map((s, i) => (
+            <LinePath<[number, number]>
+              key={s.service}
+              data={s.points}
+              x={(p) => xScale(p[0])}
+              y={(p) => yScale(p[1])}
+              curve={curveMonotoneX}
+              stroke={SERIES[i % SERIES.length]}
               strokeWidth={1.75}
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           ))}
+        </Group>
 
-          {readTs != null && (
-            <>
-              <line
-                x1={hoverX ?? 0}
-                x2={hoverX ?? 0}
-                y1={PAD.top}
-                y2={HEIGHT - PAD.bottom}
-                stroke={color.brand}
-                strokeWidth={1}
-              />
-              {model.lines.map((entry) => {
-                const value = valueAt(entry.series.points, readTs);
-                return value == null ? null : (
-                  <circle
-                    key={entry.series.service}
-                    cx={model.x(readTs)}
-                    cy={model.y(value)}
-                    r={3.5}
-                    fill={color.surface}
-                    stroke={entry.stroke}
-                    strokeWidth={2}
-                  />
-                );
-              })}
-            </>
-          )}
-        </svg>
-      </div>
+        {readTs != null && (
+          <>
+            <line
+              x1={hoverX ?? 0}
+              x2={hoverX ?? 0}
+              y1={PAD.top}
+              y2={HEIGHT - PAD.bottom}
+              stroke={color.brand}
+              strokeWidth={1}
+            />
+            {series.map((s, i) => {
+              const value = valueAt(s.points, readTs);
+              return value == null ? null : (
+                <circle
+                  key={s.service}
+                  cx={xScale(readTs)}
+                  cy={yScale(value)}
+                  r={3.5}
+                  fill={color.surface}
+                  stroke={SERIES[i % SERIES.length]}
+                  strokeWidth={2}
+                />
+              );
+            })}
+          </>
+        )}
+      </svg>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
-        {model.lines.map((entry) => {
-          const value = readTs == null ? null : valueAt(entry.series.points, readTs);
+      <figcaption className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        {series.map((s, i) => {
+          const value = readTs == null ? null : valueAt(s.points, readTs);
           return (
             <span
-              key={entry.series.service}
+              key={s.service}
               className="inline-flex items-center gap-2 text-[12.5px] text-ink-2"
             >
               <svg width="16" height="8" aria-hidden>
@@ -163,17 +161,17 @@ export default function MetricChart({ series }: { series: ReplaySeries[] }) {
                   y1="4"
                   x2="16"
                   y2="4"
-                  stroke={entry.stroke}
+                  stroke={SERIES[i % SERIES.length]}
                   strokeWidth="2.5"
                   strokeLinecap="round"
                 />
               </svg>
-              {entry.series.service}
+              {s.service}
               {value != null && <span className="tnum text-ink">{shortValue(value)}</span>}
             </span>
           );
         })}
-      </div>
+      </figcaption>
     </div>
   );
 }

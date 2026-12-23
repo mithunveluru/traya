@@ -1,18 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { GitCommitHorizontal } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { api, type ChangeEvent } from "../api";
 import {
   Card,
+  DataTable,
   EmptyState,
   ErrorState,
   PageHeader,
   SearchField,
   Segmented,
-  Table,
   TableSkeleton,
-  Td,
-  Th,
-  Tr,
   Tag,
 } from "../components/ui";
 import { relativeTime, shortTime } from "../lib/format";
@@ -33,24 +32,74 @@ const TONE: Record<string, "deploy" | "infra" | "telemetry" | "neutral"> = {
   config: "telemetry",
 };
 
+const columns: ColumnDef<ChangeEvent>[] = [
+  {
+    id: "icon",
+    header: "",
+    size: 44,
+    enableSorting: false,
+    enableHiding: false,
+    cell: () => <GitCommitHorizontal size={14} className="text-deploy" />,
+  },
+  {
+    id: "service",
+    accessorKey: "service",
+    header: "Service",
+    enableHiding: false,
+    cell: ({ row }) => <span className="font-medium text-ink">{row.original.service}</span>,
+  },
+  {
+    id: "type",
+    accessorKey: "type",
+    header: "Type",
+    size: 110,
+    cell: ({ row }) => <Tag tone={TONE[row.original.type] ?? "neutral"}>{row.original.type}</Tag>,
+  },
+  {
+    id: "version",
+    accessorFn: (c) => c.version ?? "",
+    header: "Version",
+    size: 140,
+    cell: ({ row }) => (
+      <span className="font-mono text-[12.5px] text-ink-2">{row.original.version ?? "—"}</span>
+    ),
+  },
+  {
+    id: "occurred",
+    accessorKey: "occurred_at",
+    header: "Occurred",
+    size: 130,
+    cell: ({ row }) => (
+      <span className="tnum text-[13px] text-ink-2">{shortTime(row.original.occurred_at)}</span>
+    ),
+  },
+  {
+    id: "age",
+    accessorKey: "occurred_at",
+    header: "Age",
+    size: 80,
+    cell: ({ row }) => (
+      <span className="tnum text-[13px] text-ink-3">{relativeTime(row.original.occurred_at)}</span>
+    ),
+  },
+];
+
 /**
  * The change log every incident is correlated against. Ordered newest first,
  * because the question this page answers is "what changed just before now".
  */
 export default function Deployments() {
-  const [changes, setChanges] = useState<ChangeEvent[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
 
-  useEffect(() => {
-    setChanges(null);
-    setError(null);
-    api
-      .changes(100, filter === "all" ? undefined : filter)
-      .then((r) => setChanges(r.data))
-      .catch((e) => setError(String(e)));
-  }, [filter]);
+  const {
+    data: changes,
+    error,
+    isPending,
+  } = useQuery({
+    queryKey: ["changes", filter],
+    queryFn: () => api.changes(100, filter === "all" ? undefined : filter).then((r) => r.data),
+  });
 
   const rows = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -60,10 +109,10 @@ export default function Deployments() {
     );
   }, [changes, query]);
 
-  if (error) return <ErrorState>{error}</ErrorState>;
+  if (error) return <ErrorState>{String(error)}</ErrorState>;
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Deployments"
         description="Every change event Traya has ingested. Deploys, config edits, feature flags and infrastructure events are all first-class correlation inputs — a change close to an incident's onset is a candidate cause."
@@ -78,10 +127,10 @@ export default function Deployments() {
       />
 
       <div className="mb-4">
-        <Segmented options={FILTERS} value={filter} onChange={setFilter} />
+        <Segmented options={FILTERS} value={filter} onChange={setFilter} ariaLabel="Change type" />
       </div>
 
-      {changes === null ? (
+      {isPending ? (
         <TableSkeleton rows={6} cols={4} />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -91,36 +140,14 @@ export default function Deployments() {
         />
       ) : (
         <Card className="overflow-hidden">
-          <Table>
-            <thead>
-              <tr>
-                <Th className="w-[44px]" />
-                <Th>Service</Th>
-                <Th className="w-[110px]">Type</Th>
-                <Th className="w-[140px]">Version</Th>
-                <Th className="w-[130px]">Occurred</Th>
-                <Th className="w-[80px]">Age</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((change) => (
-                <Tr key={change.id}>
-                  <Td className="pr-0">
-                    <GitCommitHorizontal size={14} className="text-deploy" />
-                  </Td>
-                  <Td className="font-medium text-ink">{change.service}</Td>
-                  <Td>
-                    <Tag tone={TONE[change.type] ?? "neutral"}>{change.type}</Tag>
-                  </Td>
-                  <Td className="font-mono text-[12.5px] text-ink-2">{change.version ?? "—"}</Td>
-                  <Td className="tnum text-[13px] text-ink-2">{shortTime(change.occurred_at)}</Td>
-                  <Td className="tnum text-[13px] text-ink-3">
-                    {relativeTime(change.occurred_at)}
-                  </Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <DataTable
+            data={rows}
+            columns={columns}
+            caption="Ingested change events"
+            rowLabel={(c) => `${c.type} on ${c.service}`}
+            initialSorting={[{ id: "occurred", desc: true }]}
+            pageSize={25}
+          />
         </Card>
       )}
     </div>

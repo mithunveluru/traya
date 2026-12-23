@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   Background,
   Controls,
@@ -12,7 +13,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { Database, Server, Share2 } from "lucide-react";
-import { api, type GraphEdge, type GraphNode } from "../api";
+import { api } from "../api";
 import {
   Card,
   CardSkeleton,
@@ -22,6 +23,7 @@ import {
   PageHeader,
   Section,
 } from "../components/ui";
+import { Meter } from "../components/ui/meter";
 import { layerLayout } from "../lib/graphLayout";
 import { color, healthColor, healthTone } from "../lib/theme";
 
@@ -56,12 +58,7 @@ function ServiceNode({ data }: NodeProps) {
         <HealthDot health={health} size={7} />
       </div>
       <div className="mt-1.5 flex items-center gap-2">
-        <div className="h-1 w-16 overflow-hidden rounded-full bg-sunken">
-          <div
-            className="h-full rounded-full transition-all duration-500"
-            style={{ width: `${health * 100}%`, background: healthColor(health) }}
-          />
-        </div>
+        <Meter value={health} label={`${label} health`} tone="health" width="w-16" />
         <span className="text-[11px] text-ink-3 tnum">{(health * 100).toFixed(0)}%</span>
       </div>
       {tone !== "ok" && (
@@ -86,17 +83,17 @@ const nodeTypes = { service: ServiceNode };
  * edges animate to show current still flowing through a broken hop.
  */
 export default function Dependencies() {
-  const [graph, setGraph] = useState<{ nodes: GraphNode[]; edges: GraphEdge[] } | null>(null);
-  const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
-  useEffect(() => {
-    // a failed fetch must not masquerade as an empty topology
-    api
-      .dependencies()
-      .then(setGraph)
-      .catch(() => setFailed(true));
-  }, []);
+  // a failed fetch must not masquerade as an empty topology
+  const {
+    data: graph,
+    error: failed,
+    isPending,
+  } = useQuery({
+    queryKey: ["dependencies"],
+    queryFn: () => api.dependencies(),
+  });
 
   const neighbourhood = useMemo(() => {
     if (!graph || !selected) return null;
@@ -149,7 +146,7 @@ export default function Dependencies() {
 
   if (failed) {
     return (
-      <div className="rise">
+      <div>
         <PageHeader title="Dependencies" />
         <ErrorState>
           Couldn’t reach the dependency graph — the intelligence service may be down. This is not
@@ -159,9 +156,9 @@ export default function Dependencies() {
     );
   }
 
-  if (!graph) {
+  if (isPending || !graph) {
     return (
-      <div className="rise">
+      <div>
         <PageHeader title="Dependencies" />
         <CardSkeleton height={520} />
       </div>
@@ -170,7 +167,7 @@ export default function Dependencies() {
 
   if (graph.nodes.length === 0) {
     return (
-      <div className="rise">
+      <div>
         <PageHeader title="Dependencies" />
         <EmptyState
           icon={<Share2 size={20} />}
@@ -191,13 +188,25 @@ export default function Dependencies() {
   const callees = graph.edges.filter((e) => e.caller === selected);
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Dependencies"
         description="Inferred live from traces. Failing hops animate; select a service to isolate its neighbourhood."
       />
-      <div className="flex gap-5">
-        <Card className="h-[620px] flex-1 overflow-hidden">
+      {/* the topology as text — the canvas is unreachable by keyboard or SR */}
+      <ul className="sr-only">
+        {graph.nodes.map((n) => (
+          <li key={n.name}>
+            {n.name} ({n.type}) — health {(n.health * 100).toFixed(0)}%, calls{" "}
+            {graph.edges
+              .filter((e) => e.caller === n.name)
+              .map((e) => `${e.callee} at ${(e.errorRate * 100).toFixed(0)}% error rate`)
+              .join(", ") || "nothing"}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-col gap-5 xl:flex-row">
+        <Card className="h-[620px] min-w-0 flex-1 overflow-hidden" aria-hidden>
           <ReactFlow
             nodes={flow.nodes}
             edges={flow.edges}
@@ -216,13 +225,13 @@ export default function Dependencies() {
               pannable
               zoomable
               nodeColor={(n) => healthColor((n.data as NodeData).health)}
-              maskColor="rgba(250,250,251,.75)"
+              maskColor="rgba(248,247,244,.75)"
               style={{ background: color.surface }}
             />
           </ReactFlow>
         </Card>
 
-        <div className="w-[264px] shrink-0">
+        <div className="w-full shrink-0 xl:w-[264px]">
           {node ? (
             <Section title="Selected">
               <Card className="p-4">

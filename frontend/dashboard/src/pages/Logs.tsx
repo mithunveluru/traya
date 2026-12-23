@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ScrollText } from "lucide-react";
-import { api, type LogEntry } from "../api";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api";
 import {
   Card,
   EmptyState,
@@ -30,8 +31,6 @@ function toneFor(severity: string): string {
 
 /** Free-text search over log bodies in a window, newest first. */
 export default function Logs() {
-  const [rows, setRows] = useState<LogEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [service, setService] = useState("");
   const [severity, setSeverity] = useState("");
   const [range, setRange] = useState("1h");
@@ -44,19 +43,20 @@ export default function Logs() {
     return () => clearTimeout(id);
   }, [query]);
 
-  const load = useCallback(() => {
-    setRows(null);
-    setError(null);
-    api
-      .logs({ service, severity, q: term, ...rangeWindow(range), limit: 200 })
-      .then((r) => setRows(r.data))
-      .catch((e) => setError(String(e)));
-  }, [service, severity, range, term]);
-
-  useEffect(load, [load]);
+  const {
+    data: rows,
+    error,
+    isPending,
+  } = useQuery({
+    queryKey: ["logs", service, severity, term, range],
+    queryFn: () =>
+      api
+        .logs({ service, severity, q: term, ...rangeWindow(range), limit: 200 })
+        .then((r) => r.data),
+  });
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Logs"
         description="Raw log search across the telemetry store. Entries carrying a trace ID link straight to the trace they belong to, which is the join an incident investigation usually needs."
@@ -83,8 +83,8 @@ export default function Logs() {
       </div>
 
       {error ? (
-        <ErrorState>{error}</ErrorState>
-      ) : rows === null ? (
+        <ErrorState>{String(error)}</ErrorState>
+      ) : isPending ? (
         <TableSkeleton rows={8} cols={4} />
       ) : rows.length === 0 ? (
         <EmptyState

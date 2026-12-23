@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, GitCommitHorizontal, Server } from "lucide-react";
-import { api, type ChangeEvent, type IncidentSummary, type ServiceInfo } from "../api";
+import { AnimatePresence, motion } from "framer-motion";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../api";
+import { qk } from "../lib/queryClient";
+import { riseIn } from "../lib/motion";
 import {
   Card,
   CardSkeleton,
@@ -22,36 +26,40 @@ import { useIncidentStream } from "../ws";
  * because that is the order an engineer asks the questions.
  */
 export default function Dashboard() {
-  const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
-  const [services, setServices] = useState<ServiceInfo[] | null>(null);
-  const [changes, setChanges] = useState<ChangeEvent[]>([]);
-  const [changesFailed, setChangesFailed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const { tick } = useIncidentStream();
 
+  const incidentsQuery = useQuery({
+    queryKey: qk.incidents,
+    queryFn: () => api.incidents().then((r) => r.data),
+  });
+  const servicesQuery = useQuery({
+    queryKey: qk.services,
+    queryFn: () => api.services().then((r) => r.data),
+  });
+  // a failed fetch is not "no deployments recorded", so its error stays separate
+  const changesQuery = useQuery({
+    queryKey: ["changes", "recent"],
+    queryFn: () => api.changes(6).then((r) => r.data),
+  });
+
   useEffect(() => {
-    Promise.all([api.incidents(), api.services()])
-      .then(([i, s]) => {
-        setIncidents(i.data);
-        setServices(s.data);
-        setError(null);
-      })
-      .catch((e) => setError(String(e)));
-    api
-      .changes(6)
-      .then((c) => {
-        setChanges(c.data);
-        setChangesFailed(false);
-      })
-      // a failed fetch is not "no deployments recorded"
-      .catch(() => setChangesFailed(true));
-  }, [tick]);
+    if (tick > 0) {
+      queryClient.invalidateQueries({ queryKey: qk.incidents });
+      queryClient.invalidateQueries({ queryKey: qk.services });
+    }
+  }, [tick, queryClient]);
 
-  if (error) return <ErrorState>{error}</ErrorState>;
+  const error = incidentsQuery.error ?? servicesQuery.error;
+  if (error) return <ErrorState>{String(error)}</ErrorState>;
 
+  const incidents = incidentsQuery.data;
+  const services = servicesQuery.data;
+  const changes = changesQuery.data ?? [];
+  const changesFailed = Boolean(changesQuery.error);
   const open = (incidents ?? []).filter((i) => i.status !== "resolved");
   const unhealthy = (services ?? []).filter((s) => s.health != null && s.health < 0.9);
-  const loading = incidents === null || services === null;
+  const loading = incidentsQuery.isPending || servicesQuery.isPending;
 
   const summary = loading
     ? "Loading system state…"
@@ -66,7 +74,7 @@ export default function Dashboard() {
           .join(" · ");
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader title="Overview" description={summary} />
 
       <Section title="Active incidents" hint={open.length > 0 ? `${open.length}` : undefined}>
@@ -87,11 +95,25 @@ export default function Dashboard() {
             }
           />
         ) : (
-          <div className="grid gap-4 lg:grid-cols-2">
-            {open.map((incident) => (
-              <IncidentCard key={incident.id} incident={incident} />
-            ))}
-          </div>
+          // incidents arrive over the WebSocket, so a card can appear while
+          // you are reading — the entrance says "this is new", and `layout`
+          // keeps the cards around it from jumping
+          <motion.div layout className="grid gap-4 lg:grid-cols-2">
+            <AnimatePresence mode="popLayout" initial={false}>
+              {open.map((incident) => (
+                <motion.div
+                  key={incident.id}
+                  layout
+                  variants={riseIn}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                >
+                  <IncidentCard incident={incident} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
         )}
       </Section>
 

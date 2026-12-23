@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Waypoints } from "lucide-react";
-import { api, type Span, type TraceSummary } from "../api";
+import { useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
+import { api, type TraceSummary } from "../api";
 import {
   Card,
   CardSkeleton,
+  DataTable,
   EmptyState,
   ErrorState,
   PageHeader,
-  Table,
   TableSkeleton,
-  Td,
-  Th,
-  Tr,
 } from "../components/ui";
 import { RangeSelect, Select, ServiceSelect, rangeWindow } from "../components/explore/Filters";
 import TraceWaterfall from "../components/explore/TraceWaterfall";
@@ -30,6 +29,70 @@ const DURATIONS = [
   { value: "1000", label: "> 1s" },
 ];
 
+const traceColumns: ColumnDef<TraceSummary>[] = [
+  {
+    id: "root",
+    accessorFn: (t) => `${t.root_service} ${t.root_name}`,
+    header: "Root",
+    enableHiding: false,
+    cell: ({ row }) => (
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="font-medium text-ink">{row.original.root_service}</span>
+        <span className="truncate font-mono text-[12px] text-ink-2">{row.original.root_name}</span>
+        {row.original.errors > 0 && (
+          <span className="shrink-0 text-[12px] font-medium text-crit">
+            {row.original.errors} error{row.original.errors > 1 ? "s" : ""}
+          </span>
+        )}
+      </div>
+    ),
+  },
+  {
+    id: "trace",
+    accessorKey: "trace_id",
+    header: "Trace",
+    size: 150,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <span className="font-mono text-[12px] text-ink-3">
+        {row.original.trace_id.slice(0, 12)}…
+      </span>
+    ),
+  },
+  {
+    id: "duration",
+    accessorKey: "duration_ms",
+    header: "Duration",
+    size: 100,
+    cell: ({ row }) => (
+      <span className="tnum text-[13px] text-ink">{row.original.duration_ms}ms</span>
+    ),
+  },
+  {
+    id: "spans",
+    accessorKey: "spans",
+    header: "Spans",
+    size: 90,
+    cell: ({ row }) => <span className="tnum text-[13px] text-ink-2">{row.original.spans}</span>,
+  },
+  {
+    id: "services",
+    accessorKey: "services",
+    header: "Services",
+    size: 100,
+    cell: ({ row }) => <span className="tnum text-[13px] text-ink-2">{row.original.services}</span>,
+  },
+  {
+    id: "started",
+    accessorKey: "start",
+    header: "Started",
+    size: 110,
+    cell: ({ row }) => (
+      <span className="tnum text-[13px] text-ink-3">{shortTime(row.original.start)}</span>
+    ),
+  },
+];
+
 /** Trace search, or one trace's span waterfall when a trace ID is routed. */
 export default function Traces() {
   const { traceId } = useParams();
@@ -37,31 +100,31 @@ export default function Traces() {
 }
 
 function TraceSearch() {
-  const [rows, setRows] = useState<TraceSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
   const [service, setService] = useState("");
   const [status, setStatus] = useState("");
   const [minDuration, setMinDuration] = useState("");
   const [range, setRange] = useState("1h");
 
-  const load = useCallback(() => {
-    setRows(null);
-    setError(null);
-    api
-      .traces({
-        service,
-        status,
-        min_duration_ms: minDuration ? Number(minDuration) : undefined,
-        ...rangeWindow(range),
-      })
-      .then((r) => setRows(r.data))
-      .catch((e) => setError(String(e)));
-  }, [service, status, minDuration, range]);
-
-  useEffect(load, [load]);
+  const {
+    data: rows,
+    error,
+    isPending,
+  } = useQuery({
+    queryKey: ["traces", service, status, minDuration, range],
+    queryFn: () =>
+      api
+        .traces({
+          service,
+          status,
+          min_duration_ms: minDuration ? Number(minDuration) : undefined,
+          ...rangeWindow(range),
+        })
+        .then((r) => r.data),
+  });
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Traces"
         description="Search request traces by service, status and duration. Opening one shows its span waterfall — which hop was slow, and which one actually errored, is the question traces exist to answer."
@@ -87,8 +150,8 @@ function TraceSearch() {
       </div>
 
       {error ? (
-        <ErrorState>{error}</ErrorState>
-      ) : rows === null ? (
+        <ErrorState>{String(error)}</ErrorState>
+      ) : isPending ? (
         <TableSkeleton rows={6} cols={5} />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -98,47 +161,15 @@ function TraceSearch() {
         />
       ) : (
         <Card className="overflow-hidden">
-          <Table>
-            <thead>
-              <tr>
-                <Th>Root</Th>
-                <Th className="w-[150px]">Trace</Th>
-                <Th className="w-[100px]">Duration</Th>
-                <Th className="w-[90px]">Spans</Th>
-                <Th className="w-[100px]">Services</Th>
-                <Th className="w-[110px]">Started</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((trace) => (
-                <Tr key={trace.trace_id}>
-                  <Td>
-                    <Link
-                      to={`/traces/${trace.trace_id}`}
-                      className="flex min-w-0 items-center gap-2"
-                    >
-                      <span className="font-medium text-ink">{trace.root_service}</span>
-                      <span className="truncate font-mono text-[12px] text-ink-2">
-                        {trace.root_name}
-                      </span>
-                      {trace.errors > 0 && (
-                        <span className="shrink-0 text-[12px] font-medium text-crit">
-                          {trace.errors} error{trace.errors > 1 ? "s" : ""}
-                        </span>
-                      )}
-                    </Link>
-                  </Td>
-                  <Td className="font-mono text-[12px] text-ink-3">
-                    {trace.trace_id.slice(0, 12)}…
-                  </Td>
-                  <Td className="tnum text-[13px] text-ink">{trace.duration_ms}ms</Td>
-                  <Td className="tnum text-[13px] text-ink-2">{trace.spans}</Td>
-                  <Td className="tnum text-[13px] text-ink-2">{trace.services}</Td>
-                  <Td className="tnum text-[13px] text-ink-3">{shortTime(trace.start)}</Td>
-                </Tr>
-              ))}
-            </tbody>
-          </Table>
+          <DataTable
+            data={rows}
+            columns={traceColumns}
+            caption="Request traces matching the current filters"
+            rowLabel={(t) => `${t.root_service} ${t.root_name}`}
+            onRowClick={(t) => navigate(`/traces/${t.trace_id}`)}
+            initialSorting={[{ id: "duration", desc: true }]}
+            pageSize={25}
+          />
         </Card>
       )}
     </div>
@@ -146,16 +177,10 @@ function TraceSearch() {
 }
 
 function TraceDetail({ traceId }: { traceId: string }) {
-  const [spans, setSpans] = useState<Span[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSpans(null);
-    api
-      .trace(traceId)
-      .then((r) => setSpans(r.spans))
-      .catch((e) => setError(String(e)));
-  }, [traceId]);
+  const { data: spans, error } = useQuery({
+    queryKey: ["trace", traceId],
+    queryFn: () => api.trace(traceId).then((r) => r.spans),
+  });
 
   const total = spans?.length
     ? Math.max(...spans.map((s) => s.start_millis + s.duration_ms)) -
@@ -163,7 +188,7 @@ function TraceDetail({ traceId }: { traceId: string }) {
     : 0;
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         eyebrow={
           <Link to="/traces" className="inline-flex items-center gap-1.5 hover:text-ink">
@@ -172,15 +197,15 @@ function TraceDetail({ traceId }: { traceId: string }) {
         }
         title={<span className="font-mono text-[19px]">{traceId}</span>}
         description={
-          spans === null
+          !spans
             ? undefined
             : `${spans.length} spans across ${new Set(spans.map((s) => s.service)).size} services, ${total}ms end to end.`
         }
       />
 
       {error ? (
-        <ErrorState>{error}</ErrorState>
-      ) : spans === null ? (
+        <ErrorState>{String(error)}</ErrorState>
+      ) : !spans ? (
         <CardSkeleton height={280} />
       ) : spans.length === 0 ? (
         <EmptyState

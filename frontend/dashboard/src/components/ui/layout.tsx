@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { NavLink } from "react-router-dom";
 
 /* ── Page furniture ─────────────────────────────────────────
@@ -60,7 +60,7 @@ export function Section({
 
 export function RouteTabs({ tabs }: { tabs: { to: string; label: string; end?: boolean }[] }) {
   return (
-    <div className="mb-6 flex gap-1 border-b border-hairline">
+    <div className="mb-6 flex gap-1 overflow-x-auto border-b border-hairline">
       {tabs.map((tab) => (
         <NavLink
           key={tab.to}
@@ -81,119 +81,5 @@ export function RouteTabs({ tabs }: { tabs: { to: string; label: string; end?: b
   );
 }
 
-/* ── Table primitives ────────────────────────────────────────
-   Sticky header, hairline rows, comfortable-but-dense 44px rhythm. */
-
-export function Table({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`overflow-x-auto ${className}`}>
-      <table className="w-full border-collapse text-sm">{children}</table>
-    </div>
-  );
-}
-
-export function Th({
-  children = null,
-  sortable,
-  active,
-  direction,
-  onClick,
-  className = "",
-}: {
-  children?: ReactNode;
-  sortable?: boolean;
-  active?: boolean;
-  direction?: "asc" | "desc";
-  onClick?: () => void;
-  className?: string;
-}) {
-  return (
-    <th
-      scope="col"
-      className={`sticky top-0 z-10 border-b border-hairline bg-sunken/70 px-4 py-2.5 text-left text-[12px] font-medium text-ink-3 backdrop-blur ${className}`}
-    >
-      {sortable ? (
-        <button
-          onClick={onClick}
-          className={`inline-flex items-center gap-1 transition-colors hover:text-ink ${
-            active ? "text-ink" : ""
-          }`}
-        >
-          {children}
-          <span className={`text-[9px] ${active ? "opacity-100" : "opacity-0"}`}>
-            {direction === "asc" ? "▲" : "▼"}
-          </span>
-        </button>
-      ) : (
-        children
-      )}
-    </th>
-  );
-}
-
-export function Td({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <td className={`border-b border-hairline px-4 py-3 align-middle ${className}`}>{children}</td>
-  );
-}
-
-export function Tr({
-  children,
-  onClick,
-  className = "",
-}: {
-  children: ReactNode;
-  onClick?: () => void;
-  className?: string;
-}) {
-  return (
-    <tr
-      onClick={onClick}
-      className={`group transition-colors last:[&>td]:border-0 ${
-        onClick ? "cursor-pointer hover:bg-sunken/70" : ""
-      } ${className}`}
-    >
-      {children}
-    </tr>
-  );
-}
-
-/* ── Dialog ─────────────────────────────────────────────────
-   Used by the command palette; escape and backdrop both dismiss. */
-
-export function Dialog({
-  open,
-  onClose,
-  children,
-  labelledBy,
-}: {
-  open: boolean;
-  onClose: () => void;
-  children: ReactNode;
-  labelledBy?: string;
-}) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[12vh]">
-      <div
-        className="fade absolute inset-0 bg-[#0b0d12]/25 backdrop-blur-[2px]"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        className="pop relative w-full max-w-xl overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-surface shadow-[var(--shadow-pop)]"
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
+/* Dialog moved to ./dialog as a Radix primitive — focus trap, scroll lock and
+   aria wiring are not worth re-deriving by hand. */

@@ -3,6 +3,7 @@ import * as d3 from "d3";
 import { Pause, Play, RotateCcw } from "lucide-react";
 import type { Replay as ReplayData } from "../../api";
 import { Button, Card } from "../ui";
+import { ChartSummary } from "../ui/chart-a11y";
 import { shortValue } from "../../lib/format";
 import { color, SERIES } from "../../lib/theme";
 
@@ -147,10 +148,19 @@ export default function ReplayChart({ replay }: { replay: ReplayData }) {
           aria-label="Replay position"
         />
 
+        <ChartSummary
+          caption="Signals recorded around the incident onset"
+          series={replay.series.map((s) => ({
+            label: `${s.service} ${s.name}`,
+            points: s.points,
+          }))}
+        />
+
         <div ref={wrapRef} className="relative">
           <svg
             width="100%"
             height={height}
+            aria-hidden
             onMouseMove={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               setHoverX(e.clientX - rect.left);

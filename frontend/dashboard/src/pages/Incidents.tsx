@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Activity, ChevronLeft, ChevronRight } from "lucide-react";
+import { Activity } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import { api, type IncidentSummary } from "../api";
 import {
   Button,
   Card,
+  DataTable,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -13,43 +16,119 @@ import {
   Segmented,
   Severity,
   Status,
-  Table,
   TableSkeleton,
-  Td,
-  Th,
-  Tr,
 } from "../components/ui";
+import { qk } from "../lib/queryClient";
 import { relativeTime } from "../lib/format";
 import { SEVERITY_RANK } from "../lib/theme";
 import { useIncidentStream } from "../ws";
 
 type Filter = "open" | "resolved" | "all";
-type SortKey = "severity" | "onset" | "title";
 const PAGE_SIZE = 12;
+
+const columns: ColumnDef<IncidentSummary>[] = [
+  {
+    id: "severity",
+    // rank, not the label — "critical" must not sort under "low" alphabetically
+    accessorFn: (i) => SEVERITY_RANK[i.severity] ?? 0,
+    header: "Severity",
+    size: 118,
+    enableHiding: false,
+    cell: ({ row }) => <Severity level={row.original.severity} dense />,
+  },
+  {
+    id: "title",
+    accessorKey: "title",
+    header: "Incident",
+    enableHiding: false,
+    cell: ({ row }) => (
+      <>
+        <div className="font-medium text-ink group-hover:text-brand">{row.original.title}</div>
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Status value={row.original.status} />
+          {row.original.acknowledged_at ? (
+            <span className="text-[12px] text-ink-3">
+              acked{row.original.acknowledged_by ? ` · ${row.original.acknowledged_by}` : ""}
+            </span>
+          ) : (
+            row.original.status !== "resolved" && (
+              <span className="text-[12px] font-medium text-warn">unacked</span>
+            )
+          )}
+          {row.original.assignee && (
+            <span className="text-[12px] text-ink-2">→ {row.original.assignee}</span>
+          )}
+        </div>
+      </>
+    ),
+  },
+  {
+    id: "services",
+    header: "Services",
+    size: 220,
+    enableSorting: false,
+    cell: ({ row }) => (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {row.original.affected_services.map((service) => (
+          <span key={service.name} className="flex items-center gap-1 text-[13px]">
+            <span className="text-ink-2">{service.name}</span>
+            <RoleTag role={service.role} />
+          </span>
+        ))}
+      </div>
+    ),
+  },
+  {
+    id: "cause",
+    header: "Likely cause",
+    enableSorting: false,
+    cell: ({ row }) =>
+      row.original.top_hypothesis ? (
+        <div className="text-[13px] text-ink-2">
+          <span className="line-clamp-2">{row.original.top_hypothesis}</span>
+          {row.original.confidence_label && (
+            <span className="text-[12px] text-ink-3">
+              {row.original.confidence_label} confidence
+            </span>
+          )}
+        </div>
+      ) : (
+        <span className="text-[13px] text-ink-3">Analysing…</span>
+      ),
+  },
+  {
+    id: "onset",
+    accessorFn: (i) => i.onset_at ?? "",
+    header: "Age",
+    size: 92,
+    cell: ({ row }) => (
+      <span className="tnum whitespace-nowrap text-[13px] text-ink-3">
+        {relativeTime(row.original.onset_at)}
+      </span>
+    ),
+  },
+];
 
 /** The full incident history: filter, search, sort, paginate. */
 export default function Incidents() {
   const navigate = useNavigate();
-  const [incidents, setIncidents] = useState<IncidentSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("open");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<SortKey>("severity");
-  const [direction, setDirection] = useState<"asc" | "desc">("desc");
-  const [page, setPage] = useState(0);
   const { tick } = useIncidentStream();
 
-  useEffect(() => {
-    api
-      .incidents()
-      .then((r) => {
-        setIncidents(r.data);
-        setError(null);
-      })
-      .catch((e) => setError(String(e)));
-  }, [tick]);
+  const {
+    data: incidents,
+    error,
+    isPending,
+  } = useQuery({
+    queryKey: qk.incidents,
+    queryFn: () => api.incidents().then((r) => r.data),
+  });
 
-  useEffect(() => setPage(0), [filter, query, sort, direction]);
+  useEffect(() => {
+    if (tick > 0) queryClient.invalidateQueries({ queryKey: qk.incidents });
+  }, [tick, queryClient]);
 
   const counts = useMemo(() => {
     const all = incidents ?? [];
@@ -59,7 +138,6 @@ export default function Incidents() {
 
   const rows = useMemo(() => {
     const term = query.trim().toLowerCase();
-    const sign = direction === "asc" ? 1 : -1;
     return (incidents ?? [])
       .filter((i) =>
         filter === "all"
@@ -74,31 +152,13 @@ export default function Incidents() {
           : i.title.toLowerCase().includes(term) ||
             (i.top_hypothesis ?? "").toLowerCase().includes(term) ||
             i.affected_services.some((s) => s.name.toLowerCase().includes(term)),
-      )
-      .sort((a, b) => {
-        if (sort === "title") return sign * a.title.localeCompare(b.title);
-        if (sort === "onset") return sign * (a.onset_at ?? "").localeCompare(b.onset_at ?? "");
-        return sign * ((SEVERITY_RANK[a.severity] ?? 0) - (SEVERITY_RANK[b.severity] ?? 0));
-      });
-  }, [incidents, filter, query, sort, direction]);
+      );
+  }, [incidents, filter, query]);
 
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const pageRows = rows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
-
-  const sortBy = (key: SortKey) => {
-    if (key === sort) {
-      setDirection((d) => (d === "desc" ? "asc" : "desc"));
-    } else {
-      setSort(key);
-      // names read A→Z first; severity and age are most useful worst/newest first
-      setDirection(key === "title" ? "asc" : "desc");
-    }
-  };
-
-  if (error) return <ErrorState>{error}</ErrorState>;
+  if (error) return <ErrorState>{String(error)}</ErrorState>;
 
   return (
-    <div className="rise">
+    <div>
       <PageHeader
         title="Incidents"
         description="Everything Traya has detected, newest and most severe first."
@@ -113,6 +173,7 @@ export default function Incidents() {
             <Segmented<Filter>
               value={filter}
               onChange={setFilter}
+              ariaLabel="Incident status"
               options={[
                 { value: "open", label: "Open", count: counts.open },
                 { value: "resolved", label: "Resolved", count: counts.resolved },
@@ -123,7 +184,7 @@ export default function Incidents() {
         }
       />
 
-      {incidents === null ? (
+      {isPending ? (
         <TableSkeleton rows={6} cols={4} />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -143,109 +204,17 @@ export default function Incidents() {
           }
         />
       ) : (
-        <>
-          <Card className="overflow-hidden">
-            <Table>
-              <thead>
-                <tr>
-                  <Th
-                    sortable
-                    active={sort === "severity"}
-                    direction={direction}
-                    onClick={() => sortBy("severity")}
-                    className="w-[118px]"
-                  >
-                    Severity
-                  </Th>
-                  <Th
-                    sortable
-                    active={sort === "title"}
-                    direction={direction}
-                    onClick={() => sortBy("title")}
-                  >
-                    Incident
-                  </Th>
-                  <Th className="w-[220px]">Services</Th>
-                  <Th>Likely cause</Th>
-                  <Th
-                    sortable
-                    active={sort === "onset"}
-                    direction={direction}
-                    onClick={() => sortBy("onset")}
-                    className="w-[92px]"
-                  >
-                    Age
-                  </Th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((incident) => (
-                  <Tr key={incident.id} onClick={() => navigate(`/incidents/${incident.id}`)}>
-                    <Td>
-                      <Severity level={incident.severity} dense />
-                    </Td>
-                    <Td>
-                      <div className="font-medium text-ink group-hover:text-brand">
-                        {incident.title}
-                      </div>
-                      <div className="mt-0.5">
-                        <Status value={incident.status} />
-                      </div>
-                    </Td>
-                    <Td>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {incident.affected_services.map((service) => (
-                          <span key={service.name} className="flex items-center gap-1 text-[13px]">
-                            <span className="text-ink-2">{service.name}</span>
-                            <RoleTag role={service.role} />
-                          </span>
-                        ))}
-                      </div>
-                    </Td>
-                    <Td className="text-[13px] text-ink-2">
-                      {incident.top_hypothesis ? (
-                        <>
-                          <span className="line-clamp-2">{incident.top_hypothesis}</span>
-                          {incident.confidence_label && (
-                            <span className="text-[12px] text-ink-3">
-                              {incident.confidence_label} confidence
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-ink-3">Analysing…</span>
-                      )}
-                    </Td>
-                    <Td className="whitespace-nowrap text-[13px] text-ink-3 tnum">
-                      {relativeTime(incident.onset_at)}
-                    </Td>
-                  </Tr>
-                ))}
-              </tbody>
-            </Table>
-          </Card>
-
-          {pages > 1 && (
-            <div className="mt-4 flex items-center justify-between">
-              <span className="text-[13px] text-ink-3 tnum">
-                {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, rows.length)} of{" "}
-                {rows.length}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button size="sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)}>
-                  <ChevronLeft size={14} /> Previous
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={page >= pages - 1}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next <ChevronRight size={14} />
-                </Button>
-              </div>
-            </div>
-          )}
-        </>
+        <Card className="overflow-hidden">
+          <DataTable
+            data={rows}
+            columns={columns}
+            caption="Detected incidents"
+            rowLabel={(i) => i.title}
+            onRowClick={(i) => navigate(`/incidents/${i.id}`)}
+            initialSorting={[{ id: "severity", desc: true }]}
+            pageSize={PAGE_SIZE}
+          />
+        </Card>
       )}
     </div>
   );

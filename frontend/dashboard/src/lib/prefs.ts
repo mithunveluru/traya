@@ -63,6 +63,21 @@ export function clearPrefs() {
   window.dispatchEvent(new CustomEvent("traya:prefs"));
 }
 
+/**
+ * Drops pinned and recent entries whose incident no longer exists. Only ever
+ * called with a successfully fetched list — a failed request must not be read
+ * as "every incident was deleted".
+ */
+export function prune(liveIds: string[]) {
+  const live = new Set(liveIds);
+  const recents = read<RecentIncident[]>(RECENTS, []);
+  const favourites = read<string[]>(FAVOURITES, []);
+  const keptRecents = recents.filter((r) => live.has(r.id));
+  const keptFavourites = favourites.filter((id) => live.has(id));
+  if (keptRecents.length !== recents.length) write(RECENTS, keptRecents);
+  if (keptFavourites.length !== favourites.length) write(FAVOURITES, keptFavourites);
+}
+
 /** Records a visit; keeps the six most recent, most-recent first. */
 export function noteVisit(incident: RecentIncident) {
   const current = read<RecentIncident[]>(RECENTS, []).filter((r) => r.id !== incident.id);

@@ -1,47 +1,51 @@
 import type { ReactNode } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { CheckCircle2, CircleDashed, CircleDot } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { healthTone } from "../../lib/theme";
 
 /* ── Surfaces ────────────────────────────────────────────────
    One card. Thin hairline, soft raise, 14px radius. `interactive`
    adds a restrained lift on hover. */
 
-export function Card({
-  children,
-  className = "",
-  interactive = false,
-  accent,
-}: {
-  children: ReactNode;
-  className?: string;
-  interactive?: boolean;
-  /** A 2px identity stripe — used sparingly to give a section its colour. */
-  accent?: "brand" | "deploy" | "telemetry" | "infra" | "crit";
-}) {
-  const stripe = accent
-    ? {
+const cardVariants = cva(
+  "relative overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-surface shadow-[var(--shadow-raise)]",
+  {
+    variants: {
+      /** A 2px identity stripe — used sparingly to give a section its colour. */
+      accent: {
+        none: "",
         brand: "before:bg-brand",
         deploy: "before:bg-deploy",
         telemetry: "before:bg-telemetry",
         infra: "before:bg-infra",
         crit: "before:bg-crit",
-      }[accent]
-    : "";
-  return (
-    <div
-      className={`relative overflow-hidden rounded-[var(--radius-card)] border border-hairline bg-surface shadow-[var(--shadow-raise)] ${
-        accent
-          ? `before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:content-[''] ${stripe}`
-          : ""
-      } ${
-        interactive
-          ? "transition-all duration-150 hover:-translate-y-px hover:border-hairline-strong hover:shadow-[var(--shadow-hover)]"
-          : ""
-      } ${className}`}
-    >
-      {children}
-    </div>
-  );
+      },
+      interactive: {
+        true: "transition-all duration-150 hover:-translate-y-px hover:border-hairline-strong hover:shadow-[var(--shadow-hover)]",
+        false: "",
+      },
+    },
+    compoundVariants: [
+      {
+        accent: ["brand", "deploy", "telemetry", "infra", "crit"],
+        class: "before:absolute before:inset-y-0 before:left-0 before:w-[2px] before:content-['']",
+      },
+    ],
+    defaultVariants: { accent: "none", interactive: false },
+  },
+);
+
+export function Card({
+  children,
+  className,
+  interactive = false,
+  accent = "none",
+}: {
+  children: ReactNode;
+  className?: string;
+} & VariantProps<typeof cardVariants>) {
+  return <div className={cn(cardVariants({ accent, interactive }), className)}>{children}</div>;
 }
 
 /* ── Severity ────────────────────────────────────────────────
@@ -49,10 +53,13 @@ export function Card({
    filled count *is* the magnitude. Readable at a glance in a dense
    table, and the shape carries the meaning even without colour. */
 
+/* The ramp runs rose → red and deliberately skips orange: terracotta is the
+   interactive accent, so an orange severity would read as a control. Bar
+   count carries the magnitude regardless of hue. */
 const LEVEL: Record<string, { bars: number; color: string; text: string }> = {
-  critical: { bars: 4, color: "var(--color-crit)", text: "text-[#b42318]" },
-  high: { bars: 3, color: "#ea580c", text: "text-[#c2410c]" },
-  medium: { bars: 2, color: "var(--color-warn)", text: "text-[#b45309]" },
+  critical: { bars: 4, color: "var(--color-crit)", text: "text-[#991b1b]" },
+  high: { bars: 3, color: "#be123c", text: "text-[#9f1239]" },
+  medium: { bars: 2, color: "var(--color-warn)", text: "text-[#854d0e]" },
   low: { bars: 1, color: "var(--color-ink-3)", text: "text-ink-3" },
 };
 

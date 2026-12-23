@@ -12,10 +12,49 @@ export interface IncidentSummary {
   status: string;
   severity: "low" | "medium" | "high" | "critical";
   onset_at: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  assignee: string | null;
   affected_services: AffectedService[];
   top_hypothesis?: string;
   confidence?: number;
   confidence_label?: string;
+}
+
+export interface Annotation {
+  id: number;
+  body: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface Delivery {
+  id: string;
+  webhook_id: string;
+  incident_id: string;
+  kind: string;
+  status: "pending" | "delivered" | "dead";
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export interface Webhook {
+  id: string;
+  url: string;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface Suppression {
+  id: string;
+  service_name: string | null;
+  reason: string;
+  starts_at: string;
+  ends_at: string;
+  created_by: string;
 }
 
 export interface Evidence {
@@ -181,18 +220,38 @@ function qs(params: Record<string, string | number | undefined>): string {
   return query ? `?${query}` : "";
 }
 
-async function get<T>(path: string): Promise<T> {
+async function request(path: string, init: RequestInit): Promise<Response> {
   const response = await fetch(path, {
-    headers: { Authorization: `Bearer ${tokenStore.get()}` },
+    ...init,
+    headers: { Authorization: `Bearer ${tokenStore.get()}`, ...(init.headers ?? {}) },
   });
   if (response.status === 401) {
     tokenStore.clear();
     window.location.reload();
   }
   if (!response.ok) {
-    throw new Error(`${path} -> ${response.status}`);
+    // the server speaks one error envelope, so surface its message rather than a bare status
+    const detail = await response
+      .clone()
+      .json()
+      .then((body) => body?.error?.message)
+      .catch(() => null);
+    throw new Error(detail ? `${detail}` : `${path} -> ${response.status}`);
   }
-  return response.json();
+  return response;
+}
+
+async function get<T>(path: string): Promise<T> {
+  return (await request(path, { method: "GET" })).json();
+}
+
+async function post<T>(path: string, body: unknown = {}): Promise<T | null> {
+  const response = await request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return response.status === 204 || response.status === 201 ? null : response.json();
 }
 
 export const api = {
@@ -237,17 +296,36 @@ export const api = {
       window: ExploreWindow;
       bucket_seconds: number;
     }>(`/api/v1/metrics/series${qs(params)}`),
-  feedback: async (id: string, verdict: string, comment: string) => {
-    const response = await fetch(`/api/v1/incidents/${id}/feedback`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tokenStore.get()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ verdict, comment, createdBy: "dashboard" }),
-    });
-    if (!response.ok) {
-      throw new Error(`feedback -> ${response.status}`);
-    }
-  },
+  feedback: (id: string, verdict: string, comment: string) =>
+    post(`/api/v1/incidents/${id}/feedback`, { verdict, comment, createdBy: "dashboard" }),
+
+  acknowledge: (id: string) => post<{ changed: boolean }>(`/api/v1/incidents/${id}/ack`),
+  assign: (id: string, assignee: string) => post(`/api/v1/incidents/${id}/assign`, { assignee }),
+  resolve: (id: string) => post<{ changed: boolean }>(`/api/v1/incidents/${id}/resolve`),
+  reopen: (id: string) => post(`/api/v1/incidents/${id}/reopen`),
+  annotations: (id: string) => get<{ data: Annotation[] }>(`/api/v1/incidents/${id}/annotations`),
+  annotate: (id: string, body: string) => post(`/api/v1/incidents/${id}/annotations`, { body }),
+  postmortem: async (id: string) =>
+    (
+      await request(`/api/v1/incidents/${id}/postmortem`, {
+        method: "GET",
+        headers: { Accept: "text/markdown" },
+      })
+    ).text(),
+  deliveries: (incident?: string) =>
+    get<{ data: Delivery[] }>(`/api/v1/deliveries${qs({ incident, limit: 50 })}`),
+
+  webhooks: () => get<{ data: Webhook[] }>("/api/v1/webhooks"),
+  createWebhook: (url: string, secret: string) =>
+    post<{ id: string }>("/api/v1/webhooks", { url, secret: secret || null }),
+  disableWebhook: (id: string) => request(`/api/v1/webhooks/${id}`, { method: "DELETE" }),
+
+  suppressions: () => get<{ data: Suppression[] }>("/api/v1/suppressions"),
+  createSuppression: (input: {
+    service?: string;
+    reason: string;
+    startsAt: string;
+    endsAt: string;
+  }) => post<{ id: string }>("/api/v1/suppressions", input),
+  deleteSuppression: (id: string) => request(`/api/v1/suppressions/${id}`, { method: "DELETE" }),
 };

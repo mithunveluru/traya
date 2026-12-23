@@ -1,5 +1,9 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api";
+import { qk } from "../../lib/queryClient";
+import { Select } from "../ui/select";
+
+export { Select };
 
 /**
  * Shared explorer controls. The three explorers differ in what they render,
@@ -20,38 +24,6 @@ export function rangeWindow(value: string): { from: string; to: string } {
   return { from: new Date(to.getTime() - minutes * 60_000).toISOString(), to: to.toISOString() };
 }
 
-const CONTROL =
-  "h-9 rounded-[var(--radius-control)] border border-hairline-strong bg-surface px-2.5 text-sm text-ink shadow-[var(--shadow-raise)] hover:border-[#c6cbd4]";
-
-export function Select({
-  value,
-  onChange,
-  options,
-  ariaLabel,
-  className = "",
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  ariaLabel: string;
-  className?: string;
-}) {
-  return (
-    <select
-      aria-label={ariaLabel}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={`${CONTROL} ${className}`}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 /** Service picker sourced from the registry, so it only offers real services. */
 export function ServiceSelect({
   value,
@@ -60,15 +32,14 @@ export function ServiceSelect({
   value: string;
   onChange: (v: string) => void;
 }) {
-  const [names, setNames] = useState<string[]>([]);
-
-  useEffect(() => {
-    api
-      .services()
-      .then((r) => setNames(r.data.map((s) => s.name).sort()))
-      // an empty picker degrades to "All services", it must not break the page
-      .catch(() => setNames([]));
-  }, []);
+  // shares the registry with the sidebar and the palette rather than fetching
+  // its own copy on every explorer page
+  const { data } = useQuery({
+    queryKey: qk.services,
+    queryFn: () => api.services().then((r) => r.data),
+  });
+  // an empty picker degrades to "All services", it must not break the page
+  const names = (data ?? []).map((s) => s.name).sort();
 
   return (
     <Select
