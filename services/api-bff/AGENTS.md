@@ -14,7 +14,7 @@ The only API the dashboard talks to.
 - A missing or short `TRAYA_AUTH_SECRET` stops the boot
 - Writes need the responder or admin role
 - Errors use the envelope in `ApiExceptionHandler`
-- Response shapes are pinned by `contracts/pacts`
+- `contracts/pacts` pins the incident list, detail and timeline responses
 
 ## Work Guidance
 

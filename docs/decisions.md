@@ -4,11 +4,11 @@ Newest last. Each entry says what, why and what was rejected.
 
 ## D1 Start from the audited commit
 
-Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work.
+Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work. A database that already has `V10` refuses a lower number, so parallel work must be renumbered if it lands later.
 
 ## D2 Accelerated replay with an injected clock
 
-Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence reads time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
+Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence will read time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
 
 Rejected: shifting timestamps only (too slow), and calling detection as a library (skips the gateway, Kafka and the stores, which is what needs testing).
 

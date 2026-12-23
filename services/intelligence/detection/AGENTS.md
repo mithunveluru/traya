@@ -13,7 +13,7 @@ Turns a series statistic over time into fired and recovered transitions.
 - First matching rule wins; order in `detection-rules.yml` is intent
 - A breach must hold for the rule's `for` time before it fires
 - Onset is the first breach observation, not the moment it fires
-- Severity is magnitude times number of affected services
+- Severity adds a tier for magnitude to a tier for the number of affected services
 
 ## Work Guidance
 

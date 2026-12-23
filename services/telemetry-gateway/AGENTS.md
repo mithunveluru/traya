@@ -14,9 +14,9 @@ The only door for telemetry. Authenticates, normalizes to `Signal`, sheds under 
 
 - Tenant comes from the ingest token, never from the payload
 - Every signal gets its idempotency key here, so sender retries are safe
-- All receivers go through `IngestService`
+- Telemetry receivers go through `IngestService`. Change events publish directly and are never shed
 - A Kafka failure fails the request so the sender retries
-- Points that cannot be mapped are dropped and counted in the OTLP partial-success response
+- Points that cannot be mapped are dropped. OTLP over HTTP counts them in the partial-success response; gRPC does not report them yet
 - Shed order is logs, then metrics, then traces
 
 ## Work Guidance

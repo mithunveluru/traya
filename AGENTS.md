@@ -107,7 +107,7 @@ Default section order:
 - Subject only, seven words at most, lowercase, no punctuation, phrased the way a person would say it
 - No mention of tools, assistants or generation in commits, branches, tags or pull requests, and no trailers
 - Use the configured git identity. Never force push or rewrite history
-- `.githooks/commit-msg` enforces this; run `make hooks` once per clone
+- `.githooks/commit-msg` checks the message only; run `make hooks` once per clone. Merges and reverts need `-m`, because the default message is rejected
 
 ## Child DOX Index
 
@@ -122,4 +122,4 @@ Default section order:
 
 Owned here: root Gradle and pnpm config, `config/checkstyle`, `contracts/pacts`, `.github/workflows`, `.githooks`, `docs`, `README.md`, `ARCHITECTURE.md` (design source of truth).
 
-Repo-wide verification: `make test lint build`. Integration tests need Docker.
+Repo-wide verification: `make test lint build`, then `pnpm --filter @traya/dashboard test` and `pnpm --filter @traya/dashboard build`. Integration tests need Docker.

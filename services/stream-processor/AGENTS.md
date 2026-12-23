@@ -12,7 +12,7 @@ Moves telemetry from Kafka into ClickHouse and keeps the rolling detector window
 ## Local Contracts
 
 - Offsets commit only after the ClickHouse write succeeds; a failure seeks back and replays the batch
-- ClickHouse deduplicates on the idempotency key, so replay is safe there
+- ClickHouse removes replayed rows only when it merges parts; a read that must not count them twice needs `FINAL`
 - Unreadable records go to `traya.dlq.<topic>` and never stall the loop
 - Window key is `win:{tenant}:{service}:{metric}` holding `tsNanos:value`; `RedisSeriesStatsSource` and `WindowCatalog` in intelligence read it, so change all three together
 
