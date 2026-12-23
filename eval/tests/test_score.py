@@ -234,4 +234,53 @@ def test_baselines_get_the_same_valid_cases_and_the_true_detections(collected):
     import baselines
 
     ids = [c["case_id"] for c in collected["cases"]]
-    assert baselines.valid_detections(collected) == {ids[0]: 560, ids[1]: 660, ids[2]: None}
+    outcomes = baselines.valid_outcomes(collected)
+    assert list(outcomes) == ids[:3]
+    assert baselines.detection_times(outcomes) == {ids[0]: 560, ids[1]: 660, ids[2]: None}
+
+
+def shard(case_ids, versions=("v1",), **changes):
+    clock = {"speed": changes.pop("speed", 10), "real_start_ms": len(case_ids)}
+    run = {"name": "r", "split": "ci", "commit": "abc", "dataset_version": "z", "workers": 2, "batch_s": 5, "clock": clock}
+    incident = {"analyses": [{"engine_version": v} for v in versions]}
+    cases = [{"case_id": c, "incidents": [incident]} for c in case_ids]
+    return {"run": run | changes, "pipeline": {"drained": True}, "collected_ms": 1, "cases": cases}
+
+
+def test_shards_are_merged_and_a_missing_one_leaves_the_set_partial():
+    merged = score.merge([shard(["a", "b"]), shard(["c"], versions=())])
+    assert [c["case_id"] for c in merged["cases"]] == ["a", "b", "c"]
+    shared = {"split": "ci", "commit": "abc", "dataset_version": "z", "workers": 2, "batch_s": 5, "speed": 10}
+    assert {k: merged["run"][k] for k in shared} == shared
+    assert [s["clock"]["real_start_ms"] for s in merged["run"]["shards"]] == [2, 1]
+    assert merged["pipeline"] == [{"drained": True}] * 2
+    ci = score.split.load()["ci"]
+    ids = [c["case_id"] for c in score.merge([shard(ci[:2]), shard(ci[2:4])])["cases"]]
+    assert score.completeness("ci", ids)["missing_cases"] == 2
+
+
+def test_one_file_is_left_as_it_is():
+    one = shard(["a"])
+    assert score.merge([one]) == one
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"split": "development"},
+        {"commit": "def"},
+        {"dataset_version": "y"},
+        {"speed": 20},
+        {"batch_s": 1},
+        {"workers": 4},
+        {"versions": ("v2",)},
+    ],
+)
+def test_shards_run_differently_are_not_merged(changes):
+    with pytest.raises(ValueError, match=next(iter(changes)).removesuffix("s")):
+        score.merge([shard(["a"]), shard(["b"], **changes)])
+
+
+def test_a_case_in_two_files_is_refused():
+    with pytest.raises(ValueError, match="twice"):
+        score.merge([shard(["a", "b"]), shard(["b"])])

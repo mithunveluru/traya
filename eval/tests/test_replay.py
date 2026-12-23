@@ -1,3 +1,4 @@
+import argparse
 import json
 import threading
 import time
@@ -242,3 +243,32 @@ def test_simulated_time_never_overlaps_an_earlier_run(tmp_path, monkeypatch):
     replay.record_time(now - replay.HOUR_MS)
     with pytest.raises(SystemExit):
         replay.sim_start_ms(now)
+
+
+def selected(split_name, shard=None, datasets=None):
+    parser = argparse.ArgumentParser()
+    replay.add_selection(parser)
+    words = ["--split", split_name] + (["--shard", shard] if shard else [])
+    return replay.select(parser.parse_args(words + (["--datasets", *datasets] if datasets else [])))
+
+
+@pytest.mark.parametrize("n", [1, 7, 16])
+def test_shards_cover_every_case_once_and_share_out_each_dataset(n):
+    everything = replay.split.load()["development"]
+    shards = [selected("development", f"{i}/{n}") for i in range(1, n + 1)]
+    assert sorted(c for shard in shards for c in shard) == sorted(everything)
+    for name in dataset.MANIFEST:
+        counts = [sum(c.startswith(name) for c in shard) for shard in shards]
+        assert max(counts) - min(counts) <= 1
+    assert max(map(len, shards)) - min(map(len, shards)) <= 1
+
+
+def test_choosing_datasets_does_not_move_cases_between_shards():
+    whole = selected("development", "2/5")
+    assert selected("development", "2/5", ["RE1-SS"]) == [c for c in whole if c.startswith("RE1-SS")]
+
+
+@pytest.mark.parametrize("shard", ["0/3", "4/3", "1", "a/b", "1/0", "-1/3"])
+def test_an_impossible_shard_is_refused(shard):
+    with pytest.raises(SystemExit):
+        selected("ci", shard)

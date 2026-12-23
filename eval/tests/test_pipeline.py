@@ -46,6 +46,7 @@ class Traya:
         self.accepted = dict.fromkeys(("metric", "log", "trace"), 0.0)
         self.written = dict.fromkeys(TOPICS, 0.0)
         self.counters = dict.fromkeys(LOSSES + REPORTED, 0.0)
+        self.tick_s = None
         self.offsets = {"stream-processor": [[t, 0, 0, 0] for t in TOPICS], "intelligence-rca": [["incidents.events", 0, 0, 0]]}
         for name in ("PROCESSOR", "INTELLIGENCE", "GATEWAY"):
             monkeypatch.setattr(pipeline, name, self.serve(name))
@@ -70,6 +71,11 @@ class Traya:
         lines += [f'{n}{{application="x"}} {self.counters[n]}' for n in of[name] if n in self.counters]
         if name == "PROCESSOR":
             lines += [f'traya_processor_records_written_total{{topic="{t}"}} {v}' for t, v in self.written.items()]
+        if name == "INTELLIGENCE" and self.tick_s is not None:
+            labels = 'code_function="{}",code_namespace="com.traya.intelligence.{}",outcome="{}"'
+            timed = [("tick", "incident.DetectionLoop", "SUCCESS", self.tick_s), ("tick", "incident.DetectionLoop", "ERROR", 0.1)]
+            timed += [("sweep", "incident.IncidentService", "SUCCESS", 99)]
+            lines += [f"tasks_scheduled_execution_seconds_max{{{labels.format(*t[:3])}}} {t[3]}" for t in timed]
         if name == "GATEWAY":
             lines += [f'traya_gateway_signals_accepted_total{{application="x",type="{t}"}} {v}' for t, v in self.accepted.items()]
         return "\n".join(lines) + "\n"
@@ -96,6 +102,7 @@ class Traya:
 def traya(tmp_path, monkeypatch):
     fake = Traya(tmp_path, monkeypatch)
     monkeypatch.setattr(pipeline, "DRAIN_PAUSE_S", 0.01)
+    monkeypatch.setattr(pipeline, "START_WITHIN_S", 0)
     yield fake
     for server in fake.servers:
         server.shutdown()
@@ -330,6 +337,24 @@ def test_a_clean_run_reports_no_breach(monitor):
     assert (report["drained"], report["breaches"]) == (True, [])
     assert report["samples"]["services"] > 5 and report["samples"]["kafka"] > 3
     json.dumps(report)
+
+
+def test_the_longest_detection_tick_is_reported(monitor, traya):
+    assert monitor.services.first.tick_s is None
+    monitor.start()
+    traya.tick_s = 0.75
+    time.sleep(0.2)
+    # the exposed maximum fades after a few minutes
+    traya.tick_s = 0.5
+    time.sleep(0.2)
+    assert monitor.finish()["max_tick_s"] == 0.75
+
+
+def test_services_still_joining_their_groups_get_time(traya, monkeypatch):
+    monkeypatch.setattr(pipeline, "START_WITHIN_S", 10)
+    traya.down.add("PROCESSOR")
+    threading.Timer(0.5, traya.down.clear).start()
+    assert Monitor("kafka", "127.0.0.1", speed=200).services.breaches == []
 
 
 def test_a_loss_in_the_middle_of_a_run_is_reported(monitor, traya):

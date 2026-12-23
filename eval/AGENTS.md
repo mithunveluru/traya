@@ -6,6 +6,7 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 
 ## Ownership
 
+- `run.sh` runs one split or shard on its own stack; `merge.sh` scores collected files
 - RCAEval download and parsing, the development and held-out split, OTLP conversion, replay, collection, scoring, baselines
 
 ## Local Contracts
@@ -23,6 +24,8 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 - Only a 429 is resent. Resending anything else can duplicate detector samples
 - Traya's own failures and slowness never make a case invalid
 - What the pipeline watch cannot see is a breach: no counter, topic or sample defaults to zero or to fine
+- Files are merged only when made the same way; never loosen the checks in `score.merge` to combine runs
+- `run.sh` removes only a stack it started itself
 - Archives are untrusted: read through `zipfile`, never extract
 
 ## Work Guidance

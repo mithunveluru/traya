@@ -232,19 +232,30 @@ def commit() -> str:
     return subprocess.run(command, cwd=Path(__file__).parent, capture_output=True, text=True).stdout.strip()
 
 
+def shard(text: str) -> tuple[int, int]:
+    index, count = map(int, text.split("/"))
+    if not 1 <= index <= count:
+        raise ValueError(text)
+    return index, count
+
+
 def select(args) -> list[str]:
-    ids = split.load()[args.split]
+    index, count = args.shard
+    # sorted by dataset, so every n-th case shares out each dataset evenly
+    ids = sorted(split.load()[args.split])[index - 1 :: count]
     return [c for c in ids if not args.datasets or c.split("/")[0] in args.datasets]
 
 
-def add_selection(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--split", required=True, choices=["ci", "development", "heldout"])
+def add_selection(parser: argparse.ArgumentParser, split_required: bool = True) -> None:
+    parser.add_argument("--split", required=split_required, choices=["ci", "development", "heldout"])
     parser.add_argument("--datasets", nargs="*", choices=list(dataset.MANIFEST))
+    parser.add_argument("--shard", type=shard, default=(1, 1), metavar="I/N", help="one of N parts, from 1/N to N/N")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
+    add_selection(commands.add_parser("download"))
     env_parser, run_parser = commands.add_parser("env"), commands.add_parser("run")
     for sub in (env_parser, run_parser):
         add_selection(sub)
@@ -258,7 +269,12 @@ if __name__ == "__main__":
     run_parser.add_argument("--out", required=True)
     args = parser.parse_args()
     cases = select(args)
-    if args.command == "env":
+    if not cases:
+        parser.error("no case selected")
+    if args.command == "download":
+        for name in sorted({c.split("/")[0] for c in cases}):
+            dataset.download(name)
+    elif args.command == "env":
         now = time.time_ns() // 1_000_000
         start = sim_start_ms(now)
         record_time(start)
@@ -283,6 +299,7 @@ if __name__ == "__main__":
         header = {
             "name": args.run,
             "split": args.split,
+            "shard": "{}/{}".format(*args.shard),
             "commit": commit(),
             "dataset_version": dataset.VERSION,
             "workers": args.workers,

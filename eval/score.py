@@ -309,16 +309,53 @@ def outcome_of(item: dict) -> Outcome:
     return outcome
 
 
+def merge(shards: list[dict]) -> dict:
+    """Collected runs as one. They must have been made the same way and share no case."""
+    if len(shards) == 1:
+        return shards[0]
+
+    def setup(run):
+        kept = ("split", "commit", "dataset_version", "batch_s", "workers")
+        return {name: run[name] for name in kept} | {"speed": run["clock"]["speed"]}
+
+    common, cases = setup(shards[0]["run"]), [case for shard in shards for case in shard["cases"]]
+    for shard in shards:
+        differing = [name for name, value in setup(shard["run"]).items() if value != common[name]]
+        if differing:
+            raise ValueError(f"shards differ in {', '.join(differing)}")
+    if len(engine_versions(cases)) > 1:
+        raise ValueError(f"shards differ in engine versions: {engine_versions(cases)}")
+    twice = [case_id for case_id, n in Counter(c["case_id"] for c in cases).items() if n > 1]
+    if twice:
+        raise ValueError(f"collected twice: {twice}")
+    return {
+        "run": common | {"shards": [shard["run"] for shard in shards]},
+        "pipeline": [shard["pipeline"] for shard in shards],
+        "cases": cases,
+    }
+
+
+def read_collected(paths: list[str]) -> dict:
+    shards = []
+    for path in paths:
+        with open(path) as f:
+            shards.append(json.load(f))
+    return merge(shards)
+
+
+def engine_versions(cases: list[dict]) -> list[str]:
+    return sorted({a["engine_version"] for c in cases for i in c["incidents"] for a in i["analyses"]})
+
+
 def results(collected: dict, scoring_commit: str) -> dict:
     cases, run = collected["cases"], collected["run"]
-    versions = {a["engine_version"] for c in cases for i in c["incidents"] for a in i["analyses"]}
     dropped = Counter()
     for case in cases:
         dropped.update(case["dropped_rows"])
     return {
         "run": run,
         "scoring_commit": scoring_commit,
-        "engine_versions": sorted(versions),
+        "engine_versions": engine_versions(cases),
         **completeness(run["split"], [c["case_id"] for c in cases]),
         "invalid_cases": {c["case_id"]: c["reasons"] for c in cases if c["reasons"]},
         "dropped_rows": {
@@ -332,11 +369,10 @@ def results(collected: dict, scoring_commit: str) -> dict:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("collected", help="file written by collect.py")
+    parser.add_argument("collected", nargs="+", help="files written by collect.py, one per shard")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
-    with open(args.collected) as f:
-        scored = results(json.load(f), commit())
+    scored = results(read_collected(args.collected), commit())
     with open(args.out, "w") as f:
         json.dump(scored, f, indent=1)
     print(json.dumps({k: scored[k] for k in ("split", "partial", "missing_cases", "invalid_cases", "overall")}, indent=1))

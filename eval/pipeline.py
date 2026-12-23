@@ -14,6 +14,7 @@ MAX_LAG_S = 30
 POLL_S = 10  # simulated
 KAFKA_EVERY_S = 15  # real, because each look starts two JVMs
 DRAIN_PAUSE_S = 2
+START_WITHIN_S = 60  # ready services may still be joining their consumer groups
 TOPICS = {"metric": "metrics.events", "log": "logs.events", "trace": "traces.events"}
 # the judged group is read last, so its offsets are as old as the sample's end says
 JUDGED = "stream-processor"
@@ -39,6 +40,7 @@ class Sample:
     done: dict[tuple, float] = field(default_factory=dict)
     counters: dict[str, float] = field(default_factory=dict)
     started: dict[str, float] = field(default_factory=dict)  # process start time per port
+    tick_s: float | None = None  # longest recent detection tick, absent until the first one ends
 
     def lag(self) -> float:
         return sum(self.arrived[key] - self.done[key] for key in self.arrived)
@@ -61,6 +63,11 @@ def counter(page: str, name: str, **labels) -> float:
     return sum(found)
 
 
+def longest_tick(page: str) -> float | None:
+    timers = re.findall(r"^tasks_scheduled_execution_seconds_max\{(.*)\} (\S+)$", page, re.M)
+    return max((float(value) for labels, value in timers if 'DetectionLoop"' in labels), default=None)
+
+
 def observe_services(host: str) -> Sample:
     at_ms, pages = now_ms(), {}
     # the consumer before the gateway: the other way round hides what arrives in between
@@ -78,7 +85,7 @@ def observe_services(host: str) -> Sample:
         # dead letters do not name their topic, so each is taken as consumed on all of them
         done[JUDGED, topic] = written + counters[DEAD_LETTERS]
     started = {str(port): counter(page, "process_start_time_seconds") for port, page in pages.items()}
-    return Sample(at_ms, until_ms, arrived, done, counters, started)
+    return Sample(at_ms, until_ms, arrived, done, counters, started, longest_tick(pages[INTELLIGENCE]))
 
 
 def observe_kafka(container: str) -> Sample:
@@ -108,6 +115,17 @@ def parse_offsets(text: str) -> list[tuple[str, str, int, int]]:
     return rows
 
 
+def first_look(look) -> Sample:
+    deadline = time.monotonic() + START_WITHIN_S
+    while True:
+        try:
+            return look()
+        except Exception:
+            if time.monotonic() >= deadline:
+                raise
+        time.sleep(1)
+
+
 class Watch(threading.Thread):
     """Looks at regular intervals and keeps the span of real time each problem can have affected."""
 
@@ -119,7 +137,7 @@ class Watch(threading.Thread):
         self.unsure = False  # possibly behind, which another look soon will settle
         self.ended = threading.Event()
         self.completed = False
-        self.first = look()
+        self.first = first_look(look)
         self.good = [self.first]
 
     def step(self) -> Sample | None:
@@ -240,6 +258,8 @@ class Monitor:
             "drained": empty == 2,
             "samples": {"services": len(self.services.good), "kafka": len(self.kafka.good)},
             "max_behind_s": round(max(self.kafka.max_behind_s, self.services.max_behind_s), 1),
+            # real seconds; the detector pauses 15 simulated seconds between ticks
+            "max_tick_s": max((s.tick_s for s in self.services.good if s.tick_s is not None), default=None),
             "breaches": self.kafka.breaches + self.services.breaches,
             "reported": {name: last[name] - first[name] for name in (*REPORTED, DEGRADED)},
         }

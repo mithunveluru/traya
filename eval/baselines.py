@@ -81,8 +81,11 @@ def _forward_fill(values: np.ndarray) -> np.ndarray:
 BASELINES = {"highest_z": highest_z, "baro": baro, "n_sigma": n_sigma}
 
 
-def evaluate(case_ids: list[str], detected: dict[str, float | None] | None = None) -> dict:
-    """`detected` maps a case to its detection offset; a case without one was missed and counts as wrong."""
+def rank(case_ids: list[str], detected: dict[str, float | None] | None = None):
+    """The cases' truth, and each baseline's ranking per case.
+
+    `detected` maps a case to its detection offset; a case without one was missed and counts as wrong.
+    """
     rankings = {name: {} for name in BASELINES}
     outcomes = []
     for case_id in case_ids:
@@ -93,43 +96,66 @@ def evaluate(case_ids: list[str], detected: dict[str, float | None] | None = Non
         outcomes.append(outcome)
         for name, ranker in BASELINES.items():
             rankings[name][case_id] = [] if offset is None else ranker(metrics, metrics.times[0] + offset)
+    return outcomes, rankings
+
+
+def scores(outcomes: list[score.Outcome], rankings: dict) -> dict | None:
+    if not outcomes:
+        return None
     return {
         name: score.by_dataset(outcomes, lambda group: score.rca([(o, chosen[o.case_id]) for o in group]))
         for name, chosen in rankings.items()
     }
 
 
-def valid_detections(collected: dict) -> dict[str, float | None]:
-    """The cases Traya is scored on, each with its detection offset or None."""
-    found = {c["case_id"]: score.outcome_of(c).detection for c in collected["cases"] if not c["reasons"]}
-    return {case_id: incident and incident.detected_s for case_id, incident in found.items()}
+def blocks(case_ids: list[str], traya: dict[str, score.Outcome] | None, detected: bool) -> dict:
+    """Two sets of scores: all cases, and those that Traya's score at the true fault time is made of."""
+    outcomes, rankings = rank(case_ids, detection_times(traya) if detected else None)
+    result = {"baselines": scores(outcomes, rankings)}
+    if traya and not detected:
+        asked = [o for o in outcomes if traya[o.case_id].given_status != "no_symptom"]
+        result["baselines_where_traya_was_asked"] = scores(asked, rankings)
+    return result
+
+
+def valid_outcomes(collected: dict) -> dict[str, score.Outcome]:
+    return {c["case_id"]: score.outcome_of(c) for c in collected["cases"] if not c["reasons"]}
+
+
+def detection_times(outcomes: dict[str, score.Outcome]) -> dict[str, float | None]:
+    return {case_id: o.detection and o.detection.detected_s for case_id, o in outcomes.items()}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    add_selection(parser)
-    parser.add_argument("--collected", help="collect.py output: score only the cases valid in it")
+    add_selection(parser, split_required=False)
+    parser.add_argument("--collected", nargs="+", help="collect.py output, one per shard: score only its valid cases")
     parser.add_argument("--detected", action="store_true", help="use the detection times in --collected")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
-    if args.detected and not args.collected:
-        parser.error("--detected needs --collected")
-    cases, detections = select(args), None
+    traya = None
     if args.collected:
-        with open(args.collected) as f:
-            detections = valid_detections(json.load(f))
-        cases = [c for c in cases if c in detections]
+        collected = score.read_collected(args.collected)
+        if args.split not in (None, collected["run"]["split"]):
+            parser.error(f"--collected holds the {collected['run']['split']} split")
+        args.split = collected["run"]["split"]
+        traya = valid_outcomes(collected)
+    elif args.detected or not args.split:
+        parser.error("needs --collected" if args.detected else "needs --split or --collected")
+    cases = [c for c in select(args) if traya is None or c in traya]
     results = {
         "dataset_version": dataset.VERSION,
         "commit": commit(),
         "fault_time": "detected" if args.detected else "true",
         **score.completeness(args.split, cases),
-        "baselines": evaluate(cases, detections if args.detected else None),
+        **blocks(cases, traya, args.detected),
     }
     with open(args.out, "w") as f:
         json.dump(results, f, indent=1)
     print({k: results[k] for k in ("split", "partial", "missing_cases", "fault_time")})
-    for name, result in results["baselines"].items():
-        for group, scores in {"overall": result["overall"], **result["datasets"]}.items():
-            for level, values in scores.items():
-                print(name, group, level, {k: (v["value"], v["ci95"]) for k, v in values.items()}, "n", values["ac@1"]["n"])
+    for block in ("baselines", "baselines_where_traya_was_asked"):
+        for name, result in (results.get(block) or {}).items():
+            for group, levels in {"overall": result["overall"], **result["datasets"]}.items():
+                for level, values in levels.items():
+                    shown = {k: (v["value"], v["ci95"]) for k, v in values.items()}
+                    print(block, name, group, level, shown, "n", values["ac@1"]["n"])

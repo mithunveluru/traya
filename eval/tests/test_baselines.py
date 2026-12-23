@@ -43,8 +43,8 @@ def test_rankers_are_told_the_exact_fault_time(tiny_case, monkeypatch):
     monkeypatch.setattr(baselines.score, "truth", lambda *_: baselines.score.Outcome(case_id, "carts", None, 2, 3))
     asked = []
     monkeypatch.setattr(baselines, "BASELINES", {"spy": lambda _, at: asked.append(at) or []})
-    baselines.evaluate([case_id])
-    baselines.evaluate([case_id], {case_id: 3})
+    baselines.rank([case_id])
+    baselines.rank([case_id], {case_id: 3})
     assert asked == [START + 2, START + 3]
 
 
@@ -63,5 +63,23 @@ def test_same_ranking_as_rcaeval(cached_case, case_id, name):
 
 def test_a_missed_case_counts_as_wrong(cached_case):
     case = cached_case("RE1-OB/cartservice_disk/1")
-    result = baselines.evaluate([case.id], detected={case.id: None})
+    result = baselines.scores(*baselines.rank([case.id], detected={case.id: None}))
     assert result["baro"]["overall"]["service"]["ac@1"]["hits"] == 0
+
+
+def test_a_second_block_leaves_out_cases_that_were_never_asked(monkeypatch):
+    ids = [c for c in baselines.score.split.load()["development"] if c.startswith("RE1-SS/carts_cpu")][:2]
+    right = {c: [("carts", "cpu")] if c == ids[0] else [] for c in ids}
+    monkeypatch.setattr(baselines, "BASELINES", {"one": None})
+    outcomes = [baselines.score.Outcome(c, "carts", "cpu", 1, 2) for c in ids]
+    monkeypatch.setattr(baselines, "rank", lambda *_: (outcomes, {"one": right}))
+    traya = {c: baselines.score.Outcome(c, "carts", "cpu", 1, 2, given_status=s) for c, s in zip(ids, ("empty", "no_symptom"))}
+    blocks = baselines.blocks(ids, traya, detected=False)
+    hits = {name: b["one"]["overall"]["service"]["ac@1"] for name, b in blocks.items()}
+    assert (hits["baselines"]["hits"], hits["baselines"]["n"]) == (1, 2)
+    asked = hits["baselines_where_traya_was_asked"]
+    assert (asked["hits"], asked["n"]) == (1, 1)
+    # Traya was asked with the true fault time, so detected times are no comparison
+    assert list(baselines.blocks(ids, traya, detected=True)) == ["baselines"]
+    nobody = {c: baselines.score.Outcome(c, "carts", "cpu", 1, 2, given_status="no_symptom") for c in ids}
+    assert baselines.blocks(ids, nobody, detected=False)["baselines_where_traya_was_asked"] is None

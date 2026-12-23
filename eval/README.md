@@ -4,7 +4,16 @@ Replays recorded microservice faults through the real gateway and scores what Tr
 
 ## Run
 
-`make eval` does everything below on a fresh stack and writes `eval/results/<split>-<run>/`. Set `SPLIT`, `SPEED`, `WORKERS` or `DATASETS` to change it. It refuses to start while a Traya stack exists, because it needs empty stores.
+`make eval` does everything below on a fresh stack and writes `eval/results/<split>-<run>/`. Set `SPLIT`, `SPEED`, `WORKERS`, `DATASETS` or `SHARD` to change it. It refuses to start while a Traya stack exists or something listens on the service ports, because it needs empty stores and deletes them afterwards.
+
+**Shards.** Finished cases stay in Redis for two real hours and the detector reads all of them on every tick, so it slows down as cases add up. Run a large split in parts, each on its own stack, and score them together:
+
+```bash
+SHARD=1/16 SPLIT=development RUN=dev1 make eval            # and so on to 16/16, on one machine or several
+eval/merge.sh eval/results/dev1 eval/results/development-dev1-shard-*/collected.json
+```
+
+A shard is every N-th case of the sorted split, so each dataset is shared out evenly by count, not by duration. `merge.sh` refuses files that share a case or differ in split, commit, dataset version, speed, batch, workers or engine version. A missing shard makes the result `partial`. `pipeline.max_tick_s` is the longest detection tick in real seconds; the detector pauses 15 simulated seconds between ticks (1.5 s at speed 10), so a tick near that means late detection.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
@@ -15,8 +24,8 @@ python replay.py env --split ci --run r1 --speed 20 > eval.env   # start the gat
 set -a; . ./eval.env; set +a
 python replay.py run --split ci --run r1 --out run.jsonl --mint '<command that prints a JWT for {tenant}>'
 python collect.py run.jsonl --out collected.json
-python score.py collected.json --out results.json
-python baselines.py --split ci --collected collected.json --out baselines.json   # same valid cases
+python score.py collected.json --out results.json            # several collected files are merged
+python baselines.py --collected collected.json --out baselines.json   # same valid cases
 ```
 
 `EVAL_DATA` defaults to `~/.cache/traya-eval`. Every run needs a new `--run` name, which is part of each tenant id, and an empty Kafka and Redis.
@@ -92,6 +101,7 @@ These rules were fixed before any Traya result existed. `valid_only` leaves inva
 
 - `highest_z`: largest absolute z-score after the fault, against everything before it. Series that are constant before the fault are skipped.
 - `baro`, `n_sigma`: reimplemented without pandas from RCAEval commit `3c3e25f3f50a511beb777117b63ead4acb8fdf5a`. Tests compare them with rankings from upstream code. One known difference: upstream forward-fills missing times and so keeps rows that have none; here they are dropped, as they are for Traya.
+- `baselines_where_traya_was_asked` leaves out the `no_symptom` cases. Compare that block with RCA given fault time, and `baselines` with RCA end to end.
 - By default they get the true fault time. With `--detected` they get Traya's detection time, so the first part of the fault lies in their "before" window and weakens them. Do not read that gap as Traya's advantage.
 
 ## What this cannot show
