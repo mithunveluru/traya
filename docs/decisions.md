@@ -1,0 +1,33 @@
+# Decisions
+
+Newest last. Each entry says what, why and what was rejected.
+
+## D1 Start from the audited commit
+
+Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work.
+
+## D2 Accelerated replay with an injected clock
+
+Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence reads time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
+
+Rejected: shifting timestamps only (too slow), and calling detection as a library (skips the gateway, Kafka and the stores, which is what needs testing).
+
+## D3 One tenant per benchmark case
+
+Detector windows, the dependency graph, incidents and correlation are all keyed by tenant, so a fresh tenant isolates each case and allows several to run side by side on one stack.
+
+Rejected: wiping the stores between cases (slow, and consumers keep state in memory).
+
+## D4 Split by service and fault, not by run
+
+Repeated runs of the same fault can be close to identical; two `front-end_f2` runs in RE3 Sock Shop carry the same root-cause log line. All runs of one system, service and fault go to the same side of the split.
+
+Rejected: a random split over cases (leaks near-duplicates into held-out).
+
+## D5 Pin the benchmark version
+
+RCAEval is pinned to Zenodo record `14590730`, which is what the general record `14504480` resolves to, with MD5 checked on download.
+
+## D6 Heavy runs happen on GitHub Actions
+
+The full stack plus the OpenTelemetry Demo needs more memory and disk than the development machine has free. Unit tests run locally; full replays, chaos runs and the live demo run in workflows, which also makes the numbers rerunnable by anyone.
