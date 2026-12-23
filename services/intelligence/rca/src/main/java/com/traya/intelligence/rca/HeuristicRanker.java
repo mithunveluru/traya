@@ -13,7 +13,7 @@ import java.util.List;
  */
 public final class HeuristicRanker implements RootCauseRanker {
 
-    public static final String ENGINE_VERSION = "rca-1.0.0";
+    public static final String ENGINE_VERSION = "rca-1.1.0";
 
     /** Top two within this relative gap ⇒ competing hypotheses. */
     static final double COMPETING_SEPARATION = 0.15;

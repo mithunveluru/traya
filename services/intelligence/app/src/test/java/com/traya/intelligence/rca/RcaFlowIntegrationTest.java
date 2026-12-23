@@ -139,7 +139,7 @@ class RcaFlowIntegrationTest {
                 "SELECT id, engine_version, confidence, candidates FROM analysis_results"
                         + " WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
                 incidentId);
-        assertThat(analysis.get("engine_version")).isEqualTo("rca-1.0.0");
+        assertThat(analysis.get("engine_version")).isEqualTo("rca-1.1.0");
         assertThat((double) analysis.get("confidence")).isGreaterThan(0);
         assertThat(analysis.get("candidates").toString()).contains("deploy v9.9");
 

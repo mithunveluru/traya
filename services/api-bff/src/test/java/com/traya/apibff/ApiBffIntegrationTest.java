@@ -141,7 +141,7 @@ class ApiBffIntegrationTest {
                 + " ('inc_a1', 1, now() - interval '10 minutes', 'onset', 'payment', 'detected change point'),"
                 + " ('inc_a1', 2, now() - interval '9 minutes', 'detect', 'payment', 'db.pool.pending z=+7')");
         jdbc.update("INSERT INTO analysis_results (id, incident_id, engine_version, candidates, confidence) VALUES"
-                + " ('ana_1', 'inc_a1', 'rca-1.0.0',"
+                + " ('ana_1', 'inc_a1', 'rca-1.1.0',"
                 + " '{\"topHypothesis\":\"payment pool exhaustion\",\"confidenceLabel\":\"High\"}', 0.92)");
         jdbc.update(
                 "INSERT INTO events (id, tenant_id, service_id, event_type, version, payload, occurred_at,"
@@ -266,7 +266,7 @@ class ApiBffIntegrationTest {
 
         JsonNode detail = get("/api/v1/incidents/inc_a1", headers("tnt_a", "viewer"));
         assertThat(detail.path("analysis").path("topHypothesis").asText()).isEqualTo("payment pool exhaustion");
-        assertThat(detail.path("engine_version").asText()).isEqualTo("rca-1.0.0");
+        assertThat(detail.path("engine_version").asText()).isEqualTo("rca-1.1.0");
 
         JsonNode timeline = get("/api/v1/incidents/inc_a1/timeline", headers("tnt_a", "viewer"));
         JsonNode first = timeline.path("events").path(0);

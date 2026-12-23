@@ -31,7 +31,7 @@ class SettingsEndpointTest {
                 .getBody();
         JsonNode settings = JSON.readTree(body);
 
-        assertThat(settings.path("engine_version").asText()).isEqualTo("rca-1.0.0");
+        assertThat(settings.path("engine_version").asText()).isEqualTo("rca-1.1.0");
         // the four terms sum to 1, which is what makes the score comparable across candidates
         JsonNode weights = settings.path("weights");
         double total = weights.path("temporal").asDouble()

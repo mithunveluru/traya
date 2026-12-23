@@ -107,7 +107,7 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
         for (var stat : presentEvidence(
                 "metric windows",
                 degraded,
-                () -> series.seriesStats(
+                () -> series.changes(
                         symptom.tenantId(), closure, symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS, lookback))) {
             boolean isSymptomItself = stat.service().equals(symptom.service())
                     && stat.metricName().equals(symptom.signalName());
@@ -143,7 +143,7 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
         for (var stat : presentEvidence(
                 "metric windows",
                 degraded,
-                () -> series.seriesStats(
+                () -> series.changes(
                         symptom.tenantId(),
                         Set.of(symptom.service()),
                         symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS,

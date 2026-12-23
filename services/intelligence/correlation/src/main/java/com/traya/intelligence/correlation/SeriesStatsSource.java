@@ -22,4 +22,12 @@ public interface SeriesStatsSource {
     }
 
     List<SeriesZ> seriesStats(String tenantId, Set<String> services, long onsetMillis, long lookbackMillis);
+
+    /**
+     * The same from {@code fromMillis} on, but each series is timed at its own change and judged by its values since
+     * then, so healthy samples before the change do not hide it.
+     */
+    default List<SeriesZ> changes(String tenantId, Set<String> services, long fromMillis, long lookbackMillis) {
+        return seriesStats(tenantId, services, fromMillis, lookbackMillis);
+    }
 }

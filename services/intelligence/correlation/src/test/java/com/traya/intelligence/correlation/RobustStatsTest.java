@@ -52,4 +52,11 @@ class RobustStatsTest {
         assertThat(RobustStats.robustZ(1, new double[20])).isEqualTo(100);
         assertThat(RobustStats.robustZ(0, new double[20])).isZero();
     }
+
+    @Test
+    void findsWhereTheLevelShifts() {
+        assertThat(RobustStats.changePoint(new double[] {5, 6, 5, 6, 40, 41, 40}))
+                .isEqualTo(4);
+        assertThat(RobustStats.changePoint(new double[] {5, 5, 5})).isZero();
+    }
 }

@@ -54,6 +54,22 @@ public final class RobustStats {
         return new Baseline(median, scale);
     }
 
+    /** Index of the first value after the likeliest single shift in level (CUSUM); 0 if the values never leave it. */
+    public static int changePoint(double[] values) {
+        double mean = Arrays.stream(values).average().orElse(0);
+        double sum = 0;
+        double furthest = 0;
+        int change = 0;
+        for (int i = 0; i < values.length - 1; i++) {
+            sum += values[i] - mean;
+            if (Math.abs(sum) > furthest) {
+                furthest = Math.abs(sum);
+                change = i + 1;
+            }
+        }
+        return change;
+    }
+
     public static double robustZ(double value, double[] baseline) {
         return baseline(baseline).z(value);
     }

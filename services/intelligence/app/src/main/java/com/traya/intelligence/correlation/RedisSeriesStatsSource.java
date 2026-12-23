@@ -32,12 +32,22 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
 
     @Override
     public List<SeriesZ> seriesStats(String tenantId, Set<String> services, long onsetMillis, long lookbackMillis) {
+        return read(tenantId, services, onsetMillis, lookbackMillis, false);
+    }
+
+    @Override
+    public List<SeriesZ> changes(String tenantId, Set<String> services, long fromMillis, long lookbackMillis) {
+        return read(tenantId, services, fromMillis, lookbackMillis, true);
+    }
+
+    private List<SeriesZ> read(
+            String tenantId, Set<String> services, long onsetMillis, long lookbackMillis, boolean locate) {
         List<SeriesZ> stats = new ArrayList<>();
         for (String service : services) {
             String prefix = "win:" + tenantId + ":" + service + ":";
             for (String key : scan(prefix + "*")) {
                 String metricName = key.substring(prefix.length());
-                SeriesZ z = seriesZ(service, metricName, key, onsetMillis, lookbackMillis);
+                SeriesZ z = seriesZ(service, metricName, key, onsetMillis, lookbackMillis, locate);
                 if (z != null) {
                     stats.add(z);
                 }
@@ -55,18 +65,29 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
         return keys;
     }
 
-    private SeriesZ seriesZ(String service, String metricName, String key, long onsetMillis, long lookbackMillis) {
+    private SeriesZ seriesZ(
+            String service, String metricName, String key, long onsetMillis, long lookbackMillis, boolean locate) {
         List<String> entries = redis.opsForList().range(key, 0, -1);
         if (entries == null || entries.isEmpty()) {
             return null;
         }
         List<Sample> samples =
                 entries.stream().map(RedisSeriesStatsSource::parse).toList();
-        return window(service, metricName, samples, onsetMillis, lookbackMillis);
+        return window(service, metricName, samples, onsetMillis, lookbackMillis, locate);
     }
 
     /** The windowing rules, shared with the series derived from spans. */
     static SeriesZ window(String service, String metricName, List<Sample> all, long onsetMillis, long lookbackMillis) {
+        return window(service, metricName, all, onsetMillis, lookbackMillis, false);
+    }
+
+    private static SeriesZ window(
+            String service,
+            String metricName,
+            List<Sample> all,
+            long onsetMillis,
+            long lookbackMillis,
+            boolean locate) {
         List<Sample> samples = all.stream()
                 .filter(sample -> sample != null && sample.millis() >= onsetMillis - 2 * lookbackMillis)
                 .sorted(Comparator.comparingLong(Sample::millis))
@@ -89,8 +110,23 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
                 || samples.get(split - 1).millis() - samples.get(start).millis() < MIN_BASELINE_MILLIS) {
             return null;
         }
-        double windowMedian = RobustStats.median(values(samples.subList(split, newest)));
         RobustStats.Baseline baseline = RobustStats.baseline(values(samples.subList(start, split)));
+        double windowMedian = RobustStats.median(values(samples.subList(split, newest)));
+        if (locate) {
+            int change = Math.min(
+                    split + RobustStats.changePoint(values(samples.subList(split, newest))),
+                    newest - MIN_WINDOW_SAMPLES);
+            double since = RobustStats.median(values(samples.subList(change, newest)));
+            // a series already back to normal is judged by the whole window
+            if (Math.abs(baseline.z(since)) >= Math.abs(baseline.z(windowMedian))) {
+                return new SeriesZ(
+                        service,
+                        metricName,
+                        since,
+                        baseline,
+                        samples.get(change).millis());
+            }
+        }
         return new SeriesZ(service, metricName, windowMedian, baseline, onsetMillis);
     }
 

@@ -77,3 +77,13 @@ Ratios never scale by less than one failed request in a typical bucket, rates by
 The cost is about a quarter of a core per tenant sending a million spans in 30 minutes, measured on synthetic spans. Finding active tenants reads the whole `ts` column, which has not been measured with weeks of history. If ClickHouse is down, metric detection goes on and the failure is counted.
 
 Rejected: counters in Redis, which count replayed spans twice, and rollup tables, until the query cost is a problem.
+
+## D12 Each series is timed at its own change
+
+Root-cause analysis used to give every metric the same time, 90 s before the onset, and judged it by everything since. Healthy samples in that window hid real changes: with the baseline of D10, the right service dropped from 41 to 31 of 59 when told the fault time. The likeliest single shift in level (CUSUM) now sets the time, and the series is judged by its values since then. A series already back to normal is judged by the whole window.
+
+A change just after the onset used to score a flat 0.1. It now fades over the settle time, because a measured change trails the real one by an export interval or more. Detection does not locate changes; doing so there would let a few odd samples count as a move.
+
+The engine version is `rca-1.1.0`, since rankings change.
+
+Rejected: starting at the onset instead of 90 s before it. It does nearly as well when the onset is exact, but a detected onset is late.

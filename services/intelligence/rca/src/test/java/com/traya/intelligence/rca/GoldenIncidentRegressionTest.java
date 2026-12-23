@@ -85,7 +85,7 @@ class GoldenIncidentRegressionTest {
 
         // change-awareness: the deploy is present as a first-class ranked candidate
         assertThat(order).anyMatch(d -> d.contains("deploy v2.3.1"));
-        assertThat(rca.engineVersion()).isEqualTo("rca-1.0.0");
+        assertThat(rca.engineVersion()).isEqualTo("rca-1.1.0");
     }
 
     @Test
