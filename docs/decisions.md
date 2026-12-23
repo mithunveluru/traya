@@ -26,6 +26,8 @@ Rejected: a random split over cases (leaks near-duplicates into held-out).
 
 ## D5 Pin the benchmark version
 
+Replaced by D8.
+
 RCAEval is pinned to Zenodo record `14590730`, which is what the general record `14504480` resolves to, with MD5 checked on download.
 
 ## D6 Heavy runs happen on GitHub Actions

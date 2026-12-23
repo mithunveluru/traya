@@ -21,6 +21,13 @@ on:
         description: fresh stacks to spread the cases over, 16 for development
         default: "1"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   SPLIT: ${{ inputs.split || (github.event.label.name == 'benchmark development' && 'development') || 'ci' }}
   DATASETS: ${{ inputs.datasets }}
@@ -30,6 +37,7 @@ env:
 
 jobs:
   plan:
+    if: github.event.action != 'labeled' || startsWith(github.event.label.name, 'benchmark ')
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}

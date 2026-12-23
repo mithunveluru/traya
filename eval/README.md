@@ -109,7 +109,8 @@ These rules were fixed before any Traya result existed. `valid_only` leaves inva
 ## What this cannot show
 
 - Metrics are pre-aggregated 1 Hz gauges. Counters, resets, temporality, histograms and per-attribute series are never exercised.
-- RE1 and all of Sock Shop have no spans (the original RE3-SS trace files are header-only), so Traya gets no dependency graph there.
+- RE1 and all of Sock Shop have no spans (the original RE3-SS trace files are header-only), so Traya gets no dependency graph there. RE2 Train Ticket has spans but none from the entry service, with the same effect. Without a graph Traya only considers the entry service when given the fault time, so compare that score with the baselines per dataset.
+- Baselines see everything after the fault, while Traya is asked after 120 s.
 - There are no deploys or other change events.
 - Faults are injected into three demo systems under synthetic load. They are not production incidents.
 - Each case has one fault and 6 to 35 healthy minutes, so false-alarm rates rest on short stretches.

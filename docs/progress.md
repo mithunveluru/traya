@@ -1,6 +1,6 @@
 # Progress
 
-Phase: 1, evaluation harness. Phase 0 is done except for its two live checks.
+Phase: 1, evaluation harness. Phase 0 is done.
 
 ## Baseline
 
@@ -9,10 +9,10 @@ Phase: 1, evaluation harness. Phase 0 is done except for its two live checks.
 | `make build` | pass, 131 backend tests, 0 failed, 0 skipped, 16 min on one worker |
 | `pnpm lint`, dashboard tests, dashboard build | pass, 8 tests |
 | `ci` workflow | green on `9d716ed` |
-| `chaos` workflow | 6 of its last 8 runs passed, passed again on 2026-12-23 |
-| `integration-scenarios` workflow | failed in all 9 runs on record, disabled by GitHub since 2026-09-21 |
+| `chaos` workflow | 6 of its last 8 weekly runs passed; passed again on 2026-12-23 |
+| `integration-scenarios` workflow | failed in all 9 weekly runs on record, and the two checked never started the scenario; now boots and reports a verdict |
 | `make up` | not run locally, disk is too small; covered by the workflows |
-| FluxLimit scenario pass rate | not measured; the scenario now runs on the public code but not yet against the full stack |
+| FluxLimit scenario pass rate | 0 of 5 on 2026-12-23. All five ran cleanly, about 98% of requests were rejected during the fault, and Traya opened no incident |
 
 The integration workflow never set `TRAYA_AUTH_SECRET`, so `intelligence` exited at boot. In the two failed runs checked, the scenario step was skipped. Booting the jar without the variable reproduces the failure.
 
@@ -26,31 +26,41 @@ Fixing that was not enough. The workflow cloned the public FluxLimit, whose exam
 
 ## Phase 1 results
 
-`rca-1.0.0` on all 375 development cases, commit `cbb4a43`, speed 10, 16 fresh stacks. Raw files are in `docs/results/rca-1.0.0-development`. Rerun with the `benchmark development` label on a pull request, or `SPLIT=development make eval` on one machine.
+`rca-1.0.0` on all 375 development cases, commit `cbb4a43`, speed 10, 16 fresh stacks, GitHub run 51352825671. Raw files are in `docs/results/rca-1.0.0-development`. Shard 12 failed on a dependency download before any case ran and was run again.
+
+Rerun with the `benchmark development` label on a pull request. On one machine, run `SPLIT=development SHARD=i/16 make eval` for each `i` and score them with `eval/merge.sh`.
 
 13 cases are left out because the replay could not keep up, 12 of them RE2 Train Ticket. Counting them as wrong moves the ranking scores by about one point.
 
 | Measure | Result |
 |---|---|
 | Faults with an incident after injection | 360 of 362 |
-| Same check on an equally placed moment before the fault | 296 of 362, 82% |
+| The same within a window as long as the healthy one below | 358 of 362 |
+| Healthy windows before the fault that also raised an incident | 296 of 362, 82% |
 | False alarms in healthy periods | 3,225 in 51.4 hours, 63 an hour |
 | Time to detect | median 135 s |
 | Right service first, first analysis | 121 of 362, 33% (95% interval 29 to 38) |
-| Right service first, told the fault time | 47 of 348, 14% (10 to 18) |
+| Label "High" on the first analysis | right in 87 of 169, 51% |
 
-Detection says little while healthy periods raise almost as many alarms. Told the fault time, on the same 348 cases:
+Detection says little while healthy periods raise almost as many alarms.
 
-| Method | Right service first |
-|---|---|
-| N-Sigma | 243, 70% |
-| Highest anomaly score | 240, 69% |
-| BARO | 175, 50% |
-| Traya | 47, 14% |
+### Told the fault time
 
-Traya gave no answer in 212 of those 348. The 14 RE3 Train Ticket cases have no entry latency to ask about.
+Right service first, when Traya is given the true fault time and the entry service as the symptom:
 
-Traya is far worse than the trivial baseline. That is the starting point for phases 2 and 3.
+| Cases | Traya | Highest anomaly score | N-Sigma | BARO |
+|---|---|---|---|---|
+| Dependency graph around the entry service (Online Boutique with traces) | 41 of 59, 69% | 54, 92% | 49, 83% | 13, 22% |
+| No usable graph | 6 of 289, 2% | 186, 64% | 194, 67% | 162, 56% |
+| All | 47 of 348, 14% | 240, 69% | 243, 70% | 175, 50% |
+
+The two rows measure different things. Traya only considers services within two hops of the symptom in the graph it builds from traces. In 289 cases there are no traces, or none from the entry service, so it can only blame the entry service, which was at fault in 6. The other methods rank every service. Needing traces is a real limit of Traya, but the total should not be read as its ranking ability; the first row is closer to that, and Traya is behind there too.
+
+Traya gave no answer in 212 of the 348. Besides the missing graph, the engine starts looking 90 s before the onset it is given, because detected onsets run late. With the true onset that mixes healthy samples into the faulty window. An offline estimate puts about 90 of the empty answers down to this, and only one to three more right answers without it.
+
+The other methods see everything after the fault, Traya two minutes. Limiting the highest anomaly score to two minutes raises it to 270 of 348, so this does not explain the gap.
+
+The 14 RE3 Train Ticket cases have no entry latency to ask about and are not in the table.
 
 ### Speed check
 
@@ -65,5 +75,4 @@ Held-out exposure: before the split existed, the first rows of four cases now he
 
 ## Next
 
-- Record the FluxLimit pass rate over five runs
 - Phase 2, detection, starting with false alarms

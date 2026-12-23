@@ -27,7 +27,7 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 - Files are merged only when made the same way; never loosen the checks in `score.merge` to combine runs
 - `run.sh` removes only a stack it started itself
 - Data comes from the revision pinned in `dataset.py`. A new revision needs a new `checksums.json` and makes earlier results incomparable
-- Downloads are untrusted: checked against `checksums.json`, then read only as Parquet or an integer
+- Downloads are untrusted: checked against `checksums.json` when fetched, not again from the cache, then read only as Parquet or an integer
 - Logs in this copy are damaged (whole-second times, cut messages). No scored logic may read them; get the original logs first
 - Cases in `dataset.UNAVAILABLE` are missing, never guessed
 - Only 429 and 5xx from the data host are retried, after the time it names. A refusal is final: do not work around it
