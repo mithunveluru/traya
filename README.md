@@ -272,6 +272,9 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 | `request-drop` | `*duration*.count` | down | 6 | 60s |
 | `latency-spike` | `*duration*` | up | 4 | 60s |
 | `error-rate-spike` | `*error*` | up | 4 | 60s |
+| `pool-left` | `*pool*` with `available` or `idle` as a word | down | 5 | 60s |
+| `cpu-left` | `*cpu*` with `idle` as a word | down | 6 | 60s |
+| `memory-left`, `disk-left` | the same word with `available` or `free` as a word | down | 6 | 60s |
 | `saturation` | `*pool*` | up | 5 | 60s |
 | `overload` | `*rate_limited*` | up | 4 | 60s |
 | `traffic-drop` | `*.rate` | down | 6 | 60s |

@@ -39,6 +39,15 @@ class RuleSetTest {
     }
 
     @Test
+    void aRuleMayNameSeveralGlobs() {
+        Rule rule = new Rule("left", "*disk*free, *disk*free_*", 6, 0, Rule.Direction.DOWN);
+
+        assertThat(rule.matches("system.disk.free")).isTrue();
+        assertThat(rule.matches("disk_free_bytes")).isTrue();
+        assertThat(rule.matches("disk.freeze")).isFalse();
+    }
+
+    @Test
     void rejectsMalformedInput() {
         assertThatThrownBy(() -> RuleSet.parse("nothing: here")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RuleSet.parseDuration("soon")).isInstanceOf(IllegalArgumentException.class);

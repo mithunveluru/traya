@@ -445,4 +445,29 @@ class DetectionLoopTest {
         return new Series(
                 s.intervalMillis(), t -> t < from || t >= to ? s.pointAt().apply(t) : null);
     }
+
+    private static final List<String> LEFT = List.of(
+            "system.memory.available",
+            "node_memory_MemAvailable_bytes",
+            "system.disk.free",
+            "system.cpu.idle",
+            "hikaricp.connections.pool.idle");
+
+    @Test
+    void aResourceRunningOutIsABreach() {
+        LEFT.forEach(metric -> series.add(new Series(metric, 15_000, t -> noisy(t < FAULT ? 8e9 : 1e7, t))));
+
+        runUntil(FAULT + 10 * MINUTE);
+
+        assertThat(breaches).extracting(b -> b.split(" ")[0]).containsExactlyInAnyOrderElementsOf(LEFT);
+    }
+
+    @Test
+    void aResourceGettingFreeIsNotABreach() {
+        LEFT.forEach(metric -> series.add(new Series(metric, 15_000, t -> noisy(t < FAULT ? 1e7 : 8e9, t))));
+
+        runUntil(FAULT + 10 * MINUTE);
+
+        assertThat(breaches).isEmpty();
+    }
 }

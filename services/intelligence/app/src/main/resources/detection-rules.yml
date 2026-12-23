@@ -17,6 +17,28 @@ rules:
     worse: up
     z: 4
     for: 60s
+  # what is left of a resource: less is worse, more is relief. The words stand alone, so that freed, freeze,
+  # unavailable and idle_timeout do not match. Thresholds are those of the rule for the resource in use
+  - name: pool-left
+    metric: "*pool*.available*, *pool*_available*, *pool*idle, *pool*idle_connections*"
+    worse: down
+    z: 5
+    for: 60s
+  - name: cpu-left
+    metric: "*cpu*idle, *cpu*idle_*"
+    worse: down
+    z: 6
+    for: 60s
+  - name: memory-left
+    metric: "*memory*.available*, *memory*_available*, *MemAvailable*, *memory*free, *memory*free_*, *MemFree*"
+    worse: down
+    z: 6
+    for: 60s
+  - name: disk-left
+    metric: "*disk*.available*, *disk*_available*, *disk*free, *disk*free_*"
+    worse: down
+    z: 6
+    for: 60s
   - name: saturation
     metric: "*pool*"
     worse: up
