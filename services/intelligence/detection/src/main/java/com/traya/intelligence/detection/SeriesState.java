@@ -1,11 +1,16 @@
 package com.traya.intelligence.detection;
 
+import java.util.Objects;
 import java.util.Optional;
 
 /**
  * Per-series detector state machine: NORMAL → SUSPECTED (breach seen, FOR
  * clause pending) → FIRING. A single spike never fires; onset is the first
  * breach observation (the change point), not the moment FOR is satisfied.
+ *
+ * <p>The machine is a value that survives its process: {@link #snapshot()}
+ * and {@link #restore(Snapshot)} let a {@link SeriesStateStore} carry a
+ * pending FOR window across a restart or a scheduler handoff.
  */
 public final class SeriesState {
 
@@ -31,10 +36,34 @@ public final class SeriesState {
         record Recovered() implements Transition {}
     }
 
+    /** The whole machine as data, so detector progress can outlive the evaluating process. */
+    public record Snapshot(Phase phase, long firstBreachMillis, double ewmaFast, double ewmaSlow) {
+
+        public Snapshot {
+            Objects.requireNonNull(phase, "phase");
+        }
+    }
+
     private Phase phase = Phase.NORMAL;
     private long firstBreachMillis;
     private double ewmaFast;
     private double ewmaSlow;
+
+    public SeriesState() {}
+
+    public static SeriesState restore(Snapshot snapshot) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        SeriesState state = new SeriesState();
+        state.phase = snapshot.phase();
+        state.firstBreachMillis = snapshot.firstBreachMillis();
+        state.ewmaFast = snapshot.ewmaFast();
+        state.ewmaSlow = snapshot.ewmaSlow();
+        return state;
+    }
+
+    public Snapshot snapshot() {
+        return new Snapshot(phase, firstBreachMillis, ewmaFast, ewmaSlow);
+    }
 
     public Phase phase() {
         return phase;
