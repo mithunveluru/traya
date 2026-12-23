@@ -1,37 +1,46 @@
-"""RCAEval (Zenodo record 14590730) as pinned archives and lazily read cases."""
+"""RCAEval from its authors' Hugging Face copy, pinned to one revision and read one case at a time.
 
-import argparse
-import csv
+Run as a script to rebuild checksums.json from the file listing; no case file is opened for that.
+"""
+
 import functools
 import hashlib
-import io
+import json
 import os
 import re
-import zipfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
 import numpy as np
+import pyarrow.parquet as pq
 import requests
 
-VERSION = "zenodo:14590730"
-URL = "https://zenodo.org/api/records/14590730/files/{}.zip/content"
-MANIFEST = {
-    "RE1-OB": ("47cce26ed24140e8974e68f9db2a5e9c", 30966778),
-    "RE1-SS": ("d2b15cbd3bb3cf6ec5f3cc65f7fac225", 79089075),
-    "RE1-TT": ("48a26925ce47fd4bcfbedbae4f31475b", 279663965),
-    "RE2-OB": ("b9e23f8842c404b396ffd2becff15de4", 1191025569),
-    "RE2-SS": ("bd747a8fc7c5be00c613e13fbf9dd74b", 245629018),
-    "RE2-TT": ("a7fbcd1ada406067dcc50771ae398408", 2801345134),
-    "RE3-OB": ("96947589084348f9d12cba370313458e", 190838064),
-    "RE3-SS": ("467964eddb2a4fef4d6486c4679e749b", 101485651),
-    "RE3-TT": ("ae1eb5906fb4d13a16a6a5e58faaf30b", 241715689),
+REPOSITORY = "datasets/phamquiluan/RCAEval"
+REVISION = "8b6c06a7a15bcecdbf70b611a13b789c5925dc17"
+VERSION = f"huggingface:{REPOSITORY}@{REVISION}"
+URL = f"https://huggingface.co/{REPOSITORY}/resolve/{REVISION}/"
+LISTING = f"https://huggingface.co/api/{REPOSITORY}/tree/{REVISION}?recursive=true"
+DATASETS = ("RE1-OB", "RE1-SS", "RE1-TT", "RE2-OB", "RE2-SS", "RE2-TT", "RE3-OB", "RE3-SS", "RE3-TT")
+FILES = ("inject_time.txt", "metrics.parquet", "logs.parquet", "traces.parquet")
+# enough to know the truth and run the baselines
+SCORING_FILES = ("inject_time.txt", "metrics.parquet")
+# per case folder and file: size, and SHA-256, or the git blob SHA-1 where the host has no SHA-256
+CHECKSUMS = Path(__file__).with_name("checksums.json")
+_RENUMBERED = "this copy renumbered the runs of a rerun batch, and its listing does not say which run is which"
+UNAVAILABLE = {
+    "RE3-TT/ts-route-service_f3_1/1": _RENUMBERED,
+    "RE3-TT/ts-route-service_f3_1/2": _RENUMBERED,
+    "RE3-TT/ts-route-service_f3_1/3": _RENUMBERED,
 }
-# the file the benchmark itself scores, in its order of preference
-METRIC_FILES = ("simple_data.csv", "data.csv", "simple_metrics.csv")
+THREADS = 4
+ATTEMPTS = 5
 
-csv.field_size_limit(1 << 24)
+
+class UnavailableError(ValueError):
+    """The pinned copy does not hold this case under a name that identifies it."""
 
 
 class Metrics(NamedTuple):
@@ -44,7 +53,7 @@ class Metrics(NamedTuple):
 @dataclass(frozen=True)
 class Case:
     id: str
-    archive: zipfile.ZipFile
+    files: dict[str, Path]  # those the case has, downloaded or not
 
     @property
     def dataset(self) -> str:
@@ -71,126 +80,112 @@ class Case:
 
     @functools.cached_property
     def inject_time(self) -> int:
-        return int(self.archive.read(f"{self.id}/inject_time.txt"))
+        return int(self.files["inject_time.txt"].read_text())
 
     def metrics(self) -> Metrics:
-        name = next(m for m in METRIC_FILES if self._has(m))
-        with self._open(name) as f:
-            return parse_metrics(f)
+        """Rows without a time are dropped and counted."""
+        table = pq.read_table(self.files["metrics.parquet"])
+        timed = table.filter(table["time"].is_valid())
+        columns = [name for name in table.column_names if name != "time"]
+        values = np.column_stack([timed[name].to_numpy() for name in columns])
+        return Metrics(columns, timed["time"].to_numpy(), values, len(table) - len(timed))
 
     def logs(self):
-        return self._rows("logs.csv")
+        return self._rows("logs.parquet")
 
     def traces(self):
-        return self._rows("traces.csv")
-
-    def _has(self, name: str) -> bool:
-        return f"{self.id}/{name}" in self.archive.NameToInfo
-
-    def _open(self, name: str):
-        return io.TextIOWrapper(self.archive.open(f"{self.id}/{name}"), encoding="utf-8", errors="replace", newline="")
+        return self._rows("traces.parquet")
 
     def _rows(self, name: str):
-        if self._has(name):
-            with self._open(name) as f:
-                yield from csv.DictReader(f)
-
-
-def parse_metrics(lines) -> Metrics:
-    """Rows without a time are dropped and counted, and a repeated `time` column is ignored."""
-    reader = csv.reader(lines)
-    header = next(reader)
-    time_at = header.index("time")
-    keep = [i for i, name in enumerate(header) if name != "time"]
-    times, rows, dropped = [], [], 0
-    for row in reader:
-        if not row[time_at].strip():
-            dropped += 1
-            continue
-        times.append(int(float(row[time_at])))
-        rows.append(np.array([float(row[i]) if row[i].strip() else np.nan for i in keep]))
-    return Metrics([header[i] for i in keep], np.array(times, dtype=np.int64), np.array(rows), dropped)
+        """Every cell as text, blank where it is null."""
+        if name in self.files:
+            with pq.ParquetFile(self.files[name]) as file:
+                for batch in file.iter_batches(8192):
+                    columns = [["" if v is None else str(v) for v in column.to_pylist()] for column in batch.columns]
+                    for row in zip(*columns):
+                        yield dict(zip(batch.schema.names, row))
 
 
 def cache_dir() -> Path:
     return Path(os.environ.get("EVAL_DATA", "~/.cache/traya-eval")).expanduser()
 
 
-def download(name: str) -> Path:
-    md5, size = MANIFEST[name]
-    path = cache_dir() / f"{name}.zip"
-    if path.exists():
-        return path
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".part")
-    digest = hashlib.md5()
-    with requests.get(URL.format(name), stream=True, timeout=60) as response, part.open("wb") as out:
-        response.raise_for_status()
-        for chunk in response.iter_content(1 << 20):
-            digest.update(chunk)
-            out.write(chunk)
-    if digest.hexdigest() != md5 or part.stat().st_size != size:
-        part.unlink()
-        raise ValueError(f"{name}: checksum or size does not match the pinned manifest")
-    # only a verified file ever gets the final name
-    part.rename(path)
-    return path
-
-
-class _RangeFile(io.RawIOBase):
-    """Just enough of a remote file for zipfile to read a listing without the archive."""
-
-    def __init__(self, name: str):
-        self.url, self.size, self.position = URL.format(name), MANIFEST[name][1], 0
-        self.session = requests.Session()
-
-    def seekable(self):
-        return True
-
-    def readable(self):
-        return True
-
-    def seek(self, offset, whence=0):
-        self.position = (0, self.position, self.size)[whence] + offset
-        return self.position
-
-    def tell(self):
-        return self.position
-
-    def readinto(self, buffer):
-        end = min(self.size, self.position + len(buffer))
-        if self.position >= end:
-            return 0
-        headers = {"Range": f"bytes={self.position}-{end - 1}"}
-        response = self.session.get(self.url, headers=headers, timeout=120)
-        if response.status_code != 206:
-            raise OSError(f"range request answered {response.status_code}")
-        buffer[: len(response.content)] = response.content
-        self.position += len(response.content)
-        return len(response.content)
-
-
-def open_remote(name: str) -> zipfile.ZipFile:
-    return zipfile.ZipFile(io.BufferedReader(_RangeFile(name), 1 << 20))
-
-
 @functools.cache
-def open_archive(name: str) -> zipfile.ZipFile:
-    return zipfile.ZipFile(download(name))
+def checksums() -> dict[str, dict[str, list]]:
+    return json.loads(CHECKSUMS.read_text())["cases"]
 
 
-def case_ids(archive: zipfile.ZipFile) -> list[str]:
-    """Runs are numbered. RE2-OB also ships a stray unpacked copy of one run, which is not a case."""
-    matches = (re.fullmatch(r"(RE\d-\w\w/[^/]+/\d+)/inject_time\.txt", n) for n in archive.namelist())
-    return sorted(m[1] for m in matches if m)
+def folder_of(case_id: str) -> str:
+    """RE1-OB/adservice_cpu/1 is re1ob_adservice_cpu_1 there."""
+    if case_id in UNAVAILABLE:
+        raise UnavailableError(f"{case_id}: {UNAVAILABLE[case_id]}")
+    name, fault, run = case_id.split("/")
+    return f"{name.replace('-', '').lower()}_{fault}_{run}"
+
+
+def pinned(case_id: str) -> dict[str, list]:
+    """Size and checksum of each file the case has."""
+    return checksums()[folder_of(case_id)]
+
+
+def _path(case_id: str, name: str) -> Path:
+    return cache_dir() / f"rcaeval-{REVISION[:12]}" / folder_of(case_id) / name
 
 
 def load(case_id: str) -> Case:
-    return Case(case_id, open_archive(case_id.split("/")[0]))
+    """Does not download; reading a file that was not downloaded is an error."""
+    return Case(case_id, {name: _path(case_id, name) for name in pinned(case_id)})
+
+
+def download(case_ids: list[str], names: tuple[str, ...] = FILES) -> None:
+    """Fetches what is not in the cache yet."""
+    wanted = [(c, name) for c in case_ids for name in pinned(c) if name in names and not _path(c, name).exists()]
+    with requests.Session() as session, ThreadPoolExecutor(THREADS) as pool:
+        for _ in pool.map(lambda file: _fetch(session, *file), wanted):
+            pass
+
+
+def _fetch(session: requests.Session, case_id: str, name: str) -> None:
+    body = _get(session, f"{URL}{folder_of(case_id)}/{name}").content
+    size, digest = pinned(case_id)[name]
+    found = hashlib.sha256(body) if len(digest) == 64 else hashlib.sha1(b"blob %d\0" % len(body) + body)
+    if (len(body), found.hexdigest()) != (size, digest):
+        raise ValueError(f"{case_id}/{name}: size or checksum does not match checksums.json")
+    path = _path(case_id, name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # only a verified and complete file ever gets the final name
+    part = path.with_suffix(".part")
+    part.write_bytes(body)
+    part.rename(path)
+
+
+def _get(session: requests.Session, url: str) -> requests.Response:
+    """Asks again only when the host is busy, and not before the time it names."""
+    for attempt in range(ATTEMPTS):
+        response = session.get(url, timeout=120)
+        if response.status_code != 429 and response.status_code < 500 or attempt == ATTEMPTS - 1:
+            break
+        after = response.headers.get("Retry-After", "")
+        window = re.search(r"\bt=(\d+)", response.headers.get("RateLimit", ""))
+        time.sleep(1 + (int(after) if after.isdigit() else int(window[1]) if window else 30))
+    response.raise_for_status()
+    return response
+
+
+def listed() -> dict[str, dict[str, list]]:
+    """What checksums.json holds, from the host's listing."""
+    cases, url = {}, LISTING
+    with requests.Session() as session:
+        while url:
+            response = _get(session, url)
+            for entry in response.json():
+                folder, _, name = entry["path"].partition("/")
+                if name in FILES:
+                    cases.setdefault(folder, {})[name] = [entry["size"], entry.get("lfs", entry)["oid"]]
+            url = response.links.get("next", {}).get("url")
+    return cases
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="download pinned archives into the cache")
-    parser.add_argument("names", nargs="+", choices=list(MANIFEST))
-    for archive_name in parser.parse_args().names:
-        print(download(archive_name))
+    lines = ",\n".join(f"{json.dumps(folder)}: {json.dumps(files)}" for folder, files in sorted(listed().items()))
+    CHECKSUMS.write_text(f'{{"revision": "{REVISION}", "cases": {{\n{lines}\n}}}}\n')

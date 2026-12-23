@@ -1,58 +1,78 @@
+import os
 import sys
-import zipfile
 from pathlib import Path
 
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
+import requests
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
 import dataset  # noqa: E402
 
 START = 1_700_000_000
-TRACE_HEADER = "time,traceID,spanID,serviceName,methodName,operationName,startTimeMillis,startTime,duration,statusCode,parentSpanID"
+TRACE_TYPES = {"startTimeMillis": pa.int64(), "startTime": pa.int64(), "duration": pa.int64(), "statusCode": pa.int64()}
 
 
 @pytest.fixture
 def make_case(tmp_path):
-    def make(case_id, files):
-        path = tmp_path / f"{case_id.replace('/', '-')}.zip"
-        with zipfile.ZipFile(path, "w") as archive:
-            for name, text in files.items():
-                archive.writestr(f"{case_id}/{name}", text)
-        return dataset.Case(case_id, zipfile.ZipFile(path))
+    """A case from its injection time and the columns of each file, None being a null."""
+
+    def make(case_id, inject_time, **tables):
+        folder = tmp_path / case_id.replace("/", "-")
+        folder.mkdir()
+        (folder / "inject_time.txt").write_text(str(inject_time))
+        for name, columns in tables.items():
+            pq.write_table(pa.table(columns), folder / f"{name}.parquet")
+        return dataset.Case(case_id, {path.name: path for path in folder.iterdir()})
 
     return make
 
 
 @pytest.fixture
 def tiny_case(make_case):
-    """Two services over four seconds, with a repeated time column, a blank time and blank cells."""
+    """Two services over four seconds, with a blank time, blank cells and a blank message."""
     trace, us = "ab" * 16, START * 1_000_000
-    files = {
-        "inject_time.txt": str(START + 2),
-        "data.csv": "time,front-end_cpu,front-end_latency-90,time,carts-db_mem\n"
-        f"{START},1.5,,{START},100\n"
-        f"{START + 1},2.5,0.25,{START + 1},\n"
-        ",9,9,,9\n"
-        f"{START + 3},3.5,0.5,{START + 3},300\n",
-        "logs.csv": "time,timestamp,container_name,message,level,req_path,error\n"
-        f'00:00,{START}250000001,front-end,"hello, world",info,/cart,\n'
-        "00:00,,front-end,no time,info,,\n",
-        "traces.csv": f"{TRACE_HEADER}\n"
-        f"x,{trace},{'01' * 8},front-end,,GET /,{us // 1000},{us},2500000,,\n"
-        f"x,{trace},{'02' * 8},frontendservice,Get,pkg.Svc/Get,{us // 1000},{us + 10},400,13.0,{'01' * 8}\n"
-        f"x,{trace},{'03' * 8},front-end,,GET /,,,1,,\n",
+    spans = {
+        "traceID": [trace] * 3,
+        "spanID": ["01" * 8, "02" * 8, "03" * 8],
+        "serviceName": ["front-end", "frontendservice", "front-end"],
+        "operationName": ["GET /", "pkg.Svc/Get", "GET /"],
+        "startTime": [us, us + 10, None],
+        "duration": [2500000, 400, 1],
+        "statusCode": [None, 13, None],
+        "parentSpanID": [None, "01" * 8, None],
     }
-    return make_case("RE9-SS/carts_delay/1", files)
+    return make_case(
+        "RE9-SS/carts_delay/1",
+        START + 2,
+        metrics={
+            "time": [START, START + 1, None, START + 3],
+            "front-end_cpu": [1.5, 2.5, 9.0, 3.5],
+            "front-end_latency-90": [None, 0.25, 9.0, 0.5],
+            "carts-db_mem": [100.0, None, 9.0, 300.0],
+        },
+        logs={
+            "timestamp": [START, None, START + 1],
+            "container_name": ["front-end"] * 3,
+            "message": ["hello, world", "no time", None],
+        },
+        traces={k: pa.array(v, TRACE_TYPES.get(k, pa.large_string())) for k, v in spans.items()},
+    )
 
 
 @pytest.fixture
-def cached_case():
-    """Loads a real case, or skips when its archive has not been downloaded."""
+def ci_case():
+    """A real case, fetched if need be. Without a network the test is skipped, except in CI."""
 
     def load(case_id):
-        if not (dataset.cache_dir() / f"{case_id.split('/')[0]}.zip").exists():
-            pytest.skip("archive not in EVAL_DATA")
+        try:
+            dataset.download([case_id])
+        except requests.ConnectionError:
+            if os.environ.get("CI"):
+                raise
+            pytest.skip("cannot reach the dataset host")
         return dataset.load(case_id)
 
     return load

@@ -39,7 +39,7 @@ def test_the_sample_at_the_fault_time_is_after_it():
 
 def test_rankers_are_told_the_exact_fault_time(tiny_case, monkeypatch):
     case_id = "RE1-SS/carts_cpu/3"
-    monkeypatch.setattr(baselines.dataset, "load", lambda _: baselines.dataset.Case(tiny_case.id, tiny_case.archive))
+    monkeypatch.setattr(baselines.dataset, "load", lambda _: tiny_case)
     monkeypatch.setattr(baselines.score, "truth", lambda *_: baselines.score.Outcome(case_id, "carts", None, 2, 3))
     asked = []
     monkeypatch.setattr(baselines, "BASELINES", {"spy": lambda _, at: asked.append(at) or []})
@@ -55,14 +55,14 @@ def test_upstream_scores_only_rises():
 
 @pytest.mark.parametrize("case_id", UPSTREAM)
 @pytest.mark.parametrize("name", ["baro", "n_sigma"])
-def test_same_ranking_as_rcaeval(cached_case, case_id, name):
-    case = cached_case(case_id)
+def test_same_ranking_as_rcaeval(ci_case, case_id, name):
+    case = ci_case(case_id)
     ranked = baselines.BASELINES[name](case.metrics(), case.inject_time)
     assert ["_".join(entry) for entry in ranked] == UPSTREAM[case_id][name]
 
 
-def test_a_missed_case_counts_as_wrong(cached_case):
-    case = cached_case("RE1-OB/cartservice_disk/1")
+def test_a_missed_case_counts_as_wrong(ci_case):
+    case = ci_case("RE1-OB/cartservice_disk/1")
     result = baselines.scores(*baselines.rank([case.id], detected={case.id: None}))
     assert result["baro"]["overall"]["service"]["ac@1"]["hits"] == 0
 

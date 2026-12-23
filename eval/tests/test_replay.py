@@ -16,6 +16,7 @@ import dataset
 import given
 import pipeline
 import replay
+import score
 from convert import Export
 
 SPEED = 60
@@ -79,7 +80,7 @@ def test_case_is_paced_on_the_scaled_clock(server, clock, run_case):
     result = run_case()
 
     assert result.reasons == []
-    assert (result.sent, result.accepted, result.rejected, result.retried) == (10, 10, 0, 0)
+    assert (result.sent, result.accepted, result.rejected, result.retried) == (11, 11, 0, 0)
     assert result.dropped_rows == {"metrics": 1, "logs": 1, "traces": 1}
     assert clock.real_start_ms <= result.started_ms < result.finished_ms
     metrics = [(at, ExportMetricsServiceRequest.FromString(b)) for at, path, _, b in server.seen if path == "/v1/metrics"]
@@ -116,7 +117,7 @@ def test_a_case_without_entry_latency_is_still_replayed(server, run_case, monkey
 
     monkeypatch.setattr(given, "symptom", none)
     result = run_case()
-    assert result.reasons == [] and result.accepted == 10
+    assert result.reasons == [] and result.accepted == 11
     assert (result.given["status"], result.given["error"]) == ("no_symptom", "no entry latency")
     assert not [s for s in server.seen if s[1] == "/api/v1/correlate"]
 
@@ -156,7 +157,7 @@ def test_a_broken_case_does_not_end_the_run(monkeypatch, clock):
         def submit(self, _, case_id, *__):
             future = replay_future()
             if case_id == "bad":
-                future.set_exception(OSError("zip"))
+                future.set_exception(OSError("disk"))
             else:
                 future.set_result(replay.Replay(case_id, "t"))
             return future
@@ -257,7 +258,7 @@ def test_shards_cover_every_case_once_and_share_out_each_dataset(n):
     everything = replay.split.load()["development"]
     shards = [selected("development", f"{i}/{n}") for i in range(1, n + 1)]
     assert sorted(c for shard in shards for c in shard) == sorted(everything)
-    for name in dataset.MANIFEST:
+    for name in dataset.DATASETS:
         counts = [sum(c.startswith(name) for c in shard) for shard in shards]
         assert max(counts) - min(counts) <= 1
     assert max(map(len, shards)) - min(map(len, shards)) <= 1
@@ -266,6 +267,15 @@ def test_shards_cover_every_case_once_and_share_out_each_dataset(n):
 def test_choosing_datasets_does_not_move_cases_between_shards():
     whole = selected("development", "2/5")
     assert selected("development", "2/5", ["RE1-SS"]) == [c for c in whole if c.startswith("RE1-SS")]
+
+
+def test_unavailable_cases_are_left_out_and_counted_as_missing(capsys):
+    heldout = selected("heldout")
+    assert set(replay.split.load()["heldout"]) - set(heldout) == set(dataset.UNAVAILABLE)
+    # standard output of `env` is read by a shell
+    out, err = capsys.readouterr()
+    assert out == "" and "3 cases" in err
+    assert score.completeness("heldout", heldout) == {"split": "heldout", "partial": True, "missing_cases": 3}
 
 
 @pytest.mark.parametrize("shard", ["0/3", "4/3", "1", "a/b", "1/0", "-1/3"])

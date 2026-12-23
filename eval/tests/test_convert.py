@@ -45,13 +45,14 @@ def test_metrics_are_shifted_and_blanks_are_not_sent(tiny_case):
     ]
 
 
-def test_logs_keep_nanoseconds_text_and_level(tiny_case):
-    [batch] = [b for b in exports(tiny_case, tiny_case.metrics(), SIM) if b.path == "/v1/logs"]
-    [resource] = ExportLogsServiceRequest.FromString(batch.body).resource_logs
-    [record] = resource.scope_logs[0].log_records
-    assert record.time_unix_nano == SIM + 250_000_001
-    assert (record.body.string_value, record.severity_text) == ("hello, world", "info")
-    assert [(a.key, a.value.string_value) for a in record.attributes] == [("url.path", "/cart")]
+def test_logs_keep_their_text_and_whole_second_times(tiny_case):
+    batches = [b for b in exports(tiny_case, tiny_case.metrics(), SIM) if b.path == "/v1/logs"]
+    sent = []
+    for batch in batches:
+        [resource] = ExportLogsServiceRequest.FromString(batch.body).resource_logs
+        assert resource.resource.attributes[0].value.string_value == "front-end"
+        sent += [(r.time_unix_nano, r.body.string_value) for r in resource.scope_logs[0].log_records]
+    assert sent == [(SIM, "hello, world"), (SIM + SECOND, "")]
 
 
 def test_spans_keep_parent_duration_and_status_and_leave_when_they_end(tiny_case):
@@ -87,11 +88,11 @@ def test_rows_without_a_time_are_counted(tiny_case):
 @pytest.mark.parametrize(
     "code, status, key",
     [
-        ("0.0", Status.STATUS_CODE_UNSET, "rpc.grpc.status_code"),
-        ("13.0", Status.STATUS_CODE_ERROR, "rpc.grpc.status_code"),
-        ("200.0", Status.STATUS_CODE_UNSET, "http.response.status_code"),
-        ("400.0", Status.STATUS_CODE_ERROR, "http.response.status_code"),
-        ("503.0", Status.STATUS_CODE_ERROR, "http.response.status_code"),
+        ("0", Status.STATUS_CODE_UNSET, "rpc.grpc.status_code"),
+        ("13", Status.STATUS_CODE_ERROR, "rpc.grpc.status_code"),
+        ("200", Status.STATUS_CODE_UNSET, "http.response.status_code"),
+        ("400", Status.STATUS_CODE_ERROR, "http.response.status_code"),
+        ("503", Status.STATUS_CODE_ERROR, "http.response.status_code"),
     ],
 )
 def test_span_status(code, status, key):
@@ -105,9 +106,9 @@ def test_unknown_column_is_an_error():
         describe("carts_mystery")
 
 
-@pytest.mark.parametrize("name", ["RE1-OB", "RE1-SS", "RE1-TT", "RE2-SS", "RE3-SS", "RE3-OB"])
-def test_real_case_round_trips(cached_case, name):
-    case = cached_case(next(c for c in split.load()["development"] if c.startswith(name)))
+@pytest.mark.parametrize("case_id", split.load()["ci"])
+def test_real_case_round_trips(ci_case, case_id):
+    case = ci_case(case_id)
     metrics = case.metrics()
     sent = Counter()
     logs = 0

@@ -143,6 +143,7 @@ if __name__ == "__main__":
     elif args.detected or not args.split:
         parser.error("needs --collected" if args.detected else "needs --split or --collected")
     cases = [c for c in select(args) if traya is None or c in traya]
+    dataset.download(cases, dataset.SCORING_FILES)
     results = {
         "dataset_version": dataset.VERSION,
         "commit": commit(),

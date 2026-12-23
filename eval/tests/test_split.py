@@ -1,7 +1,5 @@
 from collections import Counter
 
-import pytest
-
 import dataset
 import split
 
@@ -36,11 +34,4 @@ def test_ci_cases_are_development_cases():
 
 def test_datasets_are_balanced():
     counts = {side: Counter(c.split("/")[0] for c in SPLITS[side]) for side in ("development", "heldout")}
-    assert all(abs(counts["development"][d] - counts["heldout"][d]) <= 5 for d in dataset.MANIFEST)
-
-
-@pytest.mark.parametrize("name", dataset.MANIFEST)
-def test_split_matches_the_archive(name):
-    if not (dataset.cache_dir() / f"{name}.zip").exists():
-        pytest.skip("archive not in EVAL_DATA")
-    assert dataset.case_ids(dataset.open_archive(name)) == sorted(c for c in ALL if c.startswith(name))
+    assert all(abs(counts["development"][d] - counts["heldout"][d]) <= 5 for d in dataset.DATASETS)

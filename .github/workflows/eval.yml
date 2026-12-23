@@ -27,12 +27,10 @@ env:
   SHARDS: ${{ inputs.shards || '1' }}
 
 jobs:
-  # one download shared by every shard, so the archive host is asked once
-  data:
+  plan:
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
-      key: ${{ steps.plan.outputs.key }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,25 +39,21 @@ jobs:
       - id: plan
         run: |
           echo "shards=$(python3 -c 'import json, os; n = int(os.environ["SHARDS"]); print(json.dumps([f"{i}/{n}" for i in range(1, n + 1)]))')" >>"$GITHUB_OUTPUT"
-          echo "key=rcaeval-14590730-$SPLIT-${DATASETS// /-}" >>"$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
-          path: ~/.cache/traya-eval/*.zip
-          key: ${{ steps.plan.outputs.key }}
+          path: ~/.cache/traya-eval/rcaeval-*
+          key: rcaeval-${{ hashFiles('eval/checksums.json') }}-tests
       - run: pip install -q -r eval/requirements.txt
-      - run: |
-          read -ra datasets <<<"${DATASETS:+--datasets $DATASETS}"
-          python eval/replay.py download --split "$SPLIT" "${datasets[@]}"
       - run: python -m pytest -q eval/tests
 
   shard:
-    needs: data
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.data.outputs.shards) }}
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -70,10 +64,11 @@ jobs:
         with:
           python-version: "3.12"
       - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache/restore@v4
+      # each shard fetches only its own cases
+      - uses: actions/cache@v4
         with:
-          path: ~/.cache/traya-eval/*.zip
-          key: ${{ needs.data.outputs.key }}
+          path: ~/.cache/traya-eval/rcaeval-*
+          key: rcaeval-${{ hashFiles('eval/checksums.json') }}-${{ env.SPLIT }}-${{ env.DATASETS }}-${{ matrix.shard }}
       - run: make eval
         env:
           SHARD: ${{ matrix.shard }}
@@ -84,18 +79,14 @@ jobs:
           path: eval/results
 
   score:
-    needs: [data, shard]
-    if: ${{ !cancelled() && needs.data.result == 'success' }}
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/traya-eval/*.zip
-          key: ${{ needs.data.outputs.key }}
       - uses: actions/download-artifact@v4
         with:
           path: collected

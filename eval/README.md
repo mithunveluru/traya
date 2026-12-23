@@ -17,9 +17,9 @@ A shard is every N-th case of the sorted split, so each dataset is shared out ev
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
-pytest                                                     # real-case tests skip without data
+pytest                                                     # fetches the six ci cases, 10 MB
 
-python dataset.py RE1-OB RE1-SS RE3-OB                     # download, MD5 checked, into $EVAL_DATA
+python replay.py download --split ci                       # checksummed, into $EVAL_DATA
 python replay.py env --split ci --run r1 --speed 20 > eval.env   # start the gateway and services with this
 set -a; . ./eval.env; set +a
 python replay.py run --split ci --run r1 --out run.jsonl --mint '<command that prints a JWT for {tenant}>'
@@ -36,11 +36,11 @@ The JWT for a tenant comes from `EVAL_JWT_<tenant>`, or from the last word `--mi
 
 ## What is sent
 
-The file the benchmark itself scores is replayed: `simple_data.csv`, `data.csv` or `simple_metrics.csv`. One constant is added to every timestamp. Rows without a time and blank or non-finite cells are not sent, and nothing is interpolated.
+Each case is replayed from the authors' Parquet copy, whose metrics are the ones the benchmark itself scores. One constant is added to every timestamp. Rows without a time and blank or non-finite cells are not sent, and nothing is interpolated.
 
 | Column suffix | Metric (gauge) | Unit sent | Meaning |
 |---|---|---|---|
-| `cpu` | `container.cpu.usage` | none | rate of container CPU time; the archive does not state the scale |
+| `cpu` | `container.cpu.usage` | none | rate of container CPU time; the source does not state the scale |
 | `mem` | `container.memory.usage` | `By` | container memory |
 | `diskio` | `container.disk.io` | none | container block I/O; scale not stated |
 | `socket` | `container.sockets` | `{socket}` | open sockets |
@@ -50,7 +50,7 @@ The file the benchmark itself scores is replayed: `simple_data.csv`, `data.csv` 
 | `latency-50` | `http.server.request.duration.p50` | `s` | median latency |
 | `latency-90` | `http.server.request.duration.p90` | `s` | 90th percentile latency |
 
-- **Logs**: container as `service.name`, body, level as severity where the archive has one, `req_path` as `url.path`, `error` as `error`. Text inside a body keeps its original timestamps.
+- **Logs**: container as `service.name` and the body, at whole-second times. See [Data](#data) for what this copy lost. Text inside a body keeps its original timestamps.
 - **Traces**: `startTime` and `duration` are microseconds. Ids, parents and operation names are unchanged. Status codes from 100 up are HTTP and the rest gRPC; non-zero gRPC and HTTP 400 or above become `ERROR`, blank and zero stay unset. A span is sent when it ends.
 - `frontendservice` in RE2-OB spans is sent as `frontend`, the name its metrics and logs use.
 - Never sent: fault name, injection time, `root_cause.txt`, derived log templates and trace series. Tenant ids are hashes because the case id names the answer.
@@ -78,7 +78,9 @@ Traya's own failures, such as skipped analyses or failed detection ticks, are re
 
 ## Split
 
-`splits.json` holds 375 development and 360 held-out cases. All runs of one system, service and fault are on one side, across RE1, RE2 and RE3. Groups go in salted-hash order to the side that is shorter on their dataset and fault type. No result was used. `ci` is six development cases. `python split.py` rebuilds the file from the archive listings.
+`splits.json` holds 375 development and 360 held-out cases. All runs of one system, service and fault are on one side, across RE1, RE2 and RE3. Groups go in salted-hash order to the side that is shorter on their dataset and fault type. No result was used. `ci` is six development cases. A test rebuilds the split from the case ids and the salt.
+
+Three held-out cases, `RE3-TT/ts-route-service_f3_1/1` to `/3`, are unavailable. The copy we download renumbered the runs of that rerun batch, and its listing does not say which run is which. Loading one is an error, and a held-out run leaves them out and reports them under `missing_cases`, so it always says `partial`.
 
 ## Scores
 
@@ -107,11 +109,23 @@ These rules were fixed before any Traya result existed. `valid_only` leaves inva
 ## What this cannot show
 
 - Metrics are pre-aggregated 1 Hz gauges. Counters, resets, temporality, histograms and per-attribute series are never exercised.
-- RE1 and all of Sock Shop have no spans (the RE3-SS trace files are header-only), so Traya gets no dependency graph there.
+- RE1 and all of Sock Shop have no spans (the original RE3-SS trace files are header-only), so Traya gets no dependency graph there.
 - There are no deploys or other change events.
 - Faults are injected into three demo systems under synthetic load. They are not production incidents.
 - Each case has one fault and 6 to 35 healthy minutes, so false-alarm rates rest on short stretches.
 
 ## Data
 
-RCAEval by Luan Pham, [Zenodo 14590730](https://doi.org/10.5281/zenodo.14590730), CC BY 4.0. Baselines derive from [RCAEval code](https://github.com/phamquiluan/RCAEval), MIT.
+RCAEval by Luan Pham and others, from the authors' [Hugging Face copy](https://huggingface.co/datasets/phamquiluan/RCAEval) at revision `8b6c06a7a15bcecdbf70b611a13b789c5925dc17`. That page gives the licence as MIT; the original record, [Zenodo 14590730](https://doi.org/10.5281/zenodo.14590730), gives CC BY 4.0. We credit the author under both.
+
+Only the files a run needs are fetched, one case at a time. `checksums.json` pins the size and checksum of each: SHA-256, or the git blob SHA-1 for `inject_time.txt`, which the host lists without a SHA-256. `python dataset.py` rebuilds it from the listing.
+
+The copy is not the same as the Zenodo originals. We compared 258 development cases: all of RE1-OB, RE1-SS, RE1-TT, RE2-SS and RE3-SS, and the two RE3-OB cases in `ci`.
+
+- **Metrics, injection times and baseline ranks** are identical. In two RE1 cases the copy leaves out about 110 metric rows that had no time; they were never sent, but `dropped_rows` no longer counts them.
+- **Traces** were compared on the two RE3-OB cases only, and what is sent is identical.
+- **Logs** differ in all 63 cases that have them. Times are rounded to whole seconds, so a line can be half a second early or late and on the other side of the injection. About 250,000 of 5 million messages lost their last character. Columns such as `level` and `req_path` are gone; they were empty or absent in the cases compared.
+
+Not compared: RE2-OB, RE2-TT, RE3-TT, the other 13 development cases of RE3-OB, and every held-out case. Nothing that is scored reads logs.
+
+Baselines derive from [RCAEval code](https://github.com/phamquiluan/RCAEval), MIT.

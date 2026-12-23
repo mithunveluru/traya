@@ -25,6 +25,7 @@ The integration workflow never set `TRAYA_AUTH_SECRET`, so `intelligence` exited
 - `intelligence` reads time from an injectable clock, so recorded cases can replay faster than real time
 - `make eval` replays RCAEval through the real gateway and scores the result. It has not yet run against a live stack
 - 375 development and 360 held-out cases, split by system, service and fault
+- Cases come from the authors' Hugging Face copy, fetched per shard, because Zenodo refuses GitHub's runners. Its logs are damaged and three held-out cases are unavailable, see D8
 
 Service-level accuracy of the baselines, told the true fault time, on 256 of 375 development cases (RE1 all, RE2 and RE3 Sock Shop):
 

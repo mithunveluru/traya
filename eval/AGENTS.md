@@ -7,7 +7,7 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 ## Ownership
 
 - `run.sh` runs one split or shard on its own stack; `merge.sh` scores collected files
-- RCAEval download and parsing, the development and held-out split, OTLP conversion, replay, collection, scoring, baselines
+- RCAEval download, `checksums.json` and parsing, the development and held-out split, OTLP conversion, replay, collection, scoring, baselines
 
 ## Local Contracts
 
@@ -26,7 +26,11 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 - What the pipeline watch cannot see is a breach: no counter, topic or sample defaults to zero or to fine
 - Files are merged only when made the same way; never loosen the checks in `score.merge` to combine runs
 - `run.sh` removes only a stack it started itself
-- Archives are untrusted: read through `zipfile`, never extract
+- Data comes from the revision pinned in `dataset.py`. A new revision needs a new `checksums.json` and makes earlier results incomparable
+- Downloads are untrusted: checked against `checksums.json`, then read only as Parquet or an integer
+- Logs in this copy are damaged (whole-second times, cut messages). No scored logic may read them; get the original logs first
+- Cases in `dataset.UNAVAILABLE` are missing, never guessed
+- Only 429 and 5xx from the data host are retried, after the time it names. A refusal is final: do not work around it
 
 ## Work Guidance
 
@@ -36,7 +40,7 @@ Measures detection and root-cause ranking on recorded public telemetry, through 
 
 ## Verification
 
-- `pytest` in this directory; set `EVAL_DATA` to include the real-case tests
+- `pytest` in this directory. It downloads the `ci` cases; without a network those tests skip locally and fail in CI
 
 ## Child DOX Index
 

@@ -1,5 +1,6 @@
 numpy==2.5.5
 opentelemetry-proto==1.46.2
 protobuf==7.37.1
+pyarrow==27.0.0
 pytest==9.2.0
 requests==2.34.2

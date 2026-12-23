@@ -158,10 +158,10 @@ CPU, MEM = "container.cpu.usage", "container.memory.usage"
 def collected(make_case, monkeypatch):
     """Four development cases, 1000 s long with the fault at 460 s: hit, wrong cause, miss, invalid."""
     start = 1_700_000_000
-    files = {"inject_time.txt": str(start + 460), "data.csv": f"time,carts_cpu\n{start},1\n{start + 1000},2\n"}
+    metrics = {"time": [start, start + 1000], "carts_cpu": [1.0, 2.0]}
     ids = [c for c in score.split.load()["development"] if c.startswith("RE1-SS/carts_cpu")][:3]
     ids.append(next(c for c in score.split.load()["development"] if c.startswith("RE1-SS/payment_disk")))
-    cases = {c: make_case(c, files) for c in ids}
+    cases = {c: make_case(c, start + 460, metrics=metrics) for c in ids}
     monkeypatch.setattr(dataset, "load", cases.__getitem__)
 
     def analysis(at_s, label, *ranking):

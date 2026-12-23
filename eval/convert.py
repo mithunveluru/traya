@@ -108,13 +108,8 @@ def _log_records(rows, shift: int, dropped: Counter):
         if not row["timestamp"]:
             dropped["logs"] += 1
             continue
-        at = int(row["timestamp"]) + shift
-        record = LogRecord(time_unix_nano=at, body=AnyValue(string_value=row["message"]))
-        record.severity_text = row.get("level") or ""
-        for column, key in (("req_path", "url.path"), ("error", "error")):
-            if row.get(column):
-                record.attributes.append(_string(key, row[column]))
-        yield at, row["container_name"], record
+        at = int(row["timestamp"]) * SECOND + shift
+        yield at, row["container_name"], LogRecord(time_unix_nano=at, body=AnyValue(string_value=row["message"]))
 
 
 def _span_records(rows, shift: int, dropped: Counter):

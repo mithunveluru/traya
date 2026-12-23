@@ -19,11 +19,9 @@ LENGTH = 20
 
 
 def rankings(case_id: str) -> dict[str, list[str]]:
+    dataset.download([case_id], dataset.SCORING_FILES)
     case = dataset.load(case_id)
-    with case._open(next(m for m in dataset.METRIC_FILES if case._has(m))) as f:
-        data = pd.read_csv(f)
-    if "time.1" in data:
-        data = data.drop(columns=["time.1"])
+    data = pd.read_parquet(case.files["metrics.parquet"])
     data = data.loc[:, ~data.columns.str.endswith("_latency-50")]
     data = data.replace([np.inf, -np.inf], np.nan)
     data = data.ffill()

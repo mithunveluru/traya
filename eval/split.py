@@ -1,14 +1,9 @@
-"""Development and held-out sides, fixed by a salted hash before any result existed.
-
-Run as a script to regenerate splits.json from the archive listings.
-"""
+"""Development and held-out sides, fixed by a salted hash before any result existed."""
 
 import hashlib
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
-
-import dataset
 
 SPLITS = Path(__file__).with_name("splits.json")
 SALT = "traya-eval-1"
@@ -68,12 +63,3 @@ def load() -> dict[str, list[str]]:
 def side_of(case_id: str) -> str:
     splits = load()
     return next(side for side in ("development", "heldout") if case_id in splits[side])
-
-
-if __name__ == "__main__":
-    ids = [i for name in dataset.MANIFEST for i in dataset.case_ids(dataset.open_remote(name))]
-    result = assign(ids)
-    result["ci"] = ci_subset(result["development"])
-    SPLITS.write_text(json.dumps(result, indent=1) + "\n")
-    for side, members in result.items():
-        print(side, len(members), dict(sorted(Counter(c.split("/")[0] for c in members).items())))

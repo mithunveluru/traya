@@ -372,7 +372,9 @@ if __name__ == "__main__":
     parser.add_argument("collected", nargs="+", help="files written by collect.py, one per shard")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
-    scored = results(read_collected(args.collected), commit())
+    replayed = read_collected(args.collected)
+    dataset.download([c["case_id"] for c in replayed["cases"]], dataset.SCORING_FILES)
+    scored = results(replayed, commit())
     with open(args.out, "w") as f:
         json.dump(scored, f, indent=1)
     print(json.dumps({k: scored[k] for k in ("split", "partial", "missing_cases", "invalid_cases", "overall")}, indent=1))

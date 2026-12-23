@@ -10,6 +10,7 @@ import json
 import multiprocessing
 import os
 import subprocess
+import sys
 import threading
 import time
 from collections import Counter
@@ -243,12 +244,16 @@ def select(args) -> list[str]:
     index, count = args.shard
     # sorted by dataset, so every n-th case shares out each dataset evenly
     ids = sorted(split.load()[args.split])[index - 1 :: count]
-    return [c for c in ids if not args.datasets or c.split("/")[0] in args.datasets]
+    chosen = [c for c in ids if not args.datasets or c.split("/")[0] in args.datasets]
+    unavailable = [c for c in chosen if c in dataset.UNAVAILABLE]
+    if unavailable:
+        print(f"{len(unavailable)} cases are left out, see UNAVAILABLE in dataset.py", file=sys.stderr)
+    return [c for c in chosen if c not in unavailable]
 
 
 def add_selection(parser: argparse.ArgumentParser, split_required: bool = True) -> None:
     parser.add_argument("--split", required=split_required, choices=["ci", "development", "heldout"])
-    parser.add_argument("--datasets", nargs="*", choices=list(dataset.MANIFEST))
+    parser.add_argument("--datasets", nargs="*", choices=dataset.DATASETS)
     parser.add_argument("--shard", type=shard, default=(1, 1), metavar="I/N", help="one of N parts, from 1/N to N/N")
 
 
@@ -272,8 +277,7 @@ if __name__ == "__main__":
     if not cases:
         parser.error("no case selected")
     if args.command == "download":
-        for name in sorted({c.split("/")[0] for c in cases}):
-            dataset.download(name)
+        dataset.download(cases)
     elif args.command == "env":
         now = time.time_ns() // 1_000_000
         start = sim_start_ms(now)
@@ -285,8 +289,7 @@ if __name__ == "__main__":
         print("TRAYA_INGEST_TOKENS=" + ",".join(f"{token_of(t)}={t}" for t in tenants))
     else:
         clock = Clock.from_env()
-        for name in sorted({c.split("/")[0] for c in cases}):
-            dataset.download(name)
+        dataset.download(cases)
         jwts = {c: given.jwt_for(tenant_of(args.run, c), args.mint) for c in cases}
         monitor = watch(clock, args.kafka, args.host)
         monitor.start()
