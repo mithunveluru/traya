@@ -125,7 +125,7 @@ is the integration surface. Redis-backed token buckets, fail-closed.
   `OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT` and
   `OTEL_EXPORTER_OTLP_HEADERS` set. Everything else is the agent's default
 
-**Scenario** (`scripts/scenarios/fluxlimit-redis-slowdown.sh`): 70 s of healthy
+**Scenario** (`scripts/scenarios/fluxlimit-redis-slowdown.sh`): 7 minutes of healthy
 traffic → `CLIENT PAUSE` the dedicated Redis for ~110 s → Redis commands exceed
 the timeout → fail-closed → 429 storm → up to 240 s for the diagnosis.
 

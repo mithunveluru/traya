@@ -96,8 +96,9 @@ until curl -s -o /dev/null --max-time 5 "$APP_URL?user=warmup" 2>/dev/null; do
 done
 ok "app is serving"
 
-log "warm-up: 70s of healthy traffic to build Traya's baselines (Redis fast)"
-responses=$(load_for "$APP_URL" 70 6)
+# Traya judges nothing before it has five minutes of history
+log "warm-up: 7 min of healthy traffic to build Traya's baselines (Redis fast)"
+responses=$(load_for "$APP_URL" 420 6)
 log "healthy responses: $responses"
 mostly 200 "$responses" || fail "the app was not healthy before the fault"
 

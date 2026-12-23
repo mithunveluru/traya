@@ -90,7 +90,7 @@ data volume.
   ClickHouse outage mid-ingest pauses consumers with offsets uncommitted and
   replays on recovery with zero loss, verified by the chaos suite.
 - **Automatic detection** — ordered rules with sustain windows, evaluated
-  against robust statistics (median + MAD baselines). No ML in the critical
+  against robust statistics (robust baselines). No ML in the critical
   path: on day one there are no labels, and unsupervised anomaly detection
   without a feedback loop relocates false positives rather than removing them.
 - **Incident grouping** — one failure produces one incident, not forty alerts.
@@ -265,15 +265,26 @@ RCA, read live from the running engine.
 ### Detection
 
 Rules are ordered, first match wins, each requiring a robust z-score (against
-a sliding median + MAD baseline) sustained for a `FOR` window:
+a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 
-| Rule | Metric pattern | z | Sustain |
-| --- | --- | --- | --- |
-| `latency-spike` | `*duration*` | 4 | 60s |
-| `error-rate-spike` | `*error*` | 4 | 60s |
-| `saturation` | `*pool*` | 5 | 60s |
-| `overload` | `*rate_limited*` | 4 | 60s |
-| `statistical-default` | `*` | 6 | 90s |
+| Rule | Metric pattern | Worse | z | Sustain |
+| --- | --- | --- | --- | --- |
+| `request-drop` | `*duration*.count` and the count of any histogram | down | 6 | 60s |
+| `latency-spike` | `*duration*` | up | 4 | 60s |
+| `error-rate-spike` | `*error*` | up | 4 | 60s |
+| `pool-left` | `*pool*` with `available` or `idle` as a word | down | 5 | 60s |
+| `cpu-left` | `*cpu*` with `idle` as a word | down | 6 | 60s |
+| `memory-left`, `disk-left` | the same word with `available` or `free` as a word | down | 6 | 60s |
+| `saturation` | `*pool*` | up | 5 | 60s |
+| `overload` | `*rate_limited*` | up | 4 | 60s |
+| `traffic-drop` | `*.rate` | down | 6 | 60s |
+| `cpu`, `memory`, `disk`, `sockets`, `queue` | the same word | up | 6 | 60s |
+| `statistical-default` | `*` | either | 6 | 60s |
+
+Counters are judged as rates and histograms as request rate and p95 latency, each
+attribute set on its own. A baseline is the ten minutes before the
+move, or up to thirty for slow series, and needs ten samples over at least five. Moves are judged
+against the series' own spread, and never against less than 5% of its median.
 
 The recorded **onset** is when the series actually broke from baseline, not
 when the alert fired — correlation searches backward from there.
@@ -281,7 +292,8 @@ when the alert fired — correlation searches backward from there.
 ### Scoring
 
 Candidates in the blast window — change events, anomalous metrics, errored
-spans — are scored with four weighted terms:
+spans — are scored with four weighted terms. A failed call counts against the
+service that was called, even one that sends no telemetry of its own:
 
 ```
 score = w_t·Temporal(Δt) + w_g·Topological + w_s·Strength(z) + w_d·Directionality

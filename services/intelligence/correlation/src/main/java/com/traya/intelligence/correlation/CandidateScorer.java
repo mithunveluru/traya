@@ -16,7 +16,6 @@ public final class CandidateScorer {
 
     // temporal shape: full credit just before onset, e-folding over 5 minutes
     private static final double TEMPORAL_TAU_MILLIS = 5 * 60 * 1_000;
-    private static final double AFTER_ONSET_SCORE = 0.1;
     private static final double STRENGTH_SATURATION_Z = 8.0;
     private static final double CHANGE_NEUTRAL_STRENGTH = 0.5;
     /** Outside the dependency closure: possible, but unsupported by topology. */
@@ -37,10 +36,14 @@ public final class CandidateScorer {
         Set<String> consumers = graph.upstream(symptom.tenantId(), symptom.service(), 2);
         List<ScoredCandidate> scored = new ArrayList<>();
         for (Candidate candidate : candidates) {
+            // a failed call is proof of the dependency, also where the graph has no edge for it
+            boolean called = !candidate.service().equals(symptom.service())
+                    && (candidate.caller().equals(symptom.service()) || providers.contains(candidate.caller()));
+            Set<String> knownProviders = called ? Set.of(candidate.service()) : providers;
             double temporal = temporal(symptom.onsetMillis(), candidate.timestampMillis(), settleMillis);
-            double topological = topological(symptom, candidate, providers, consumers);
+            double topological = topological(symptom, candidate, knownProviders, consumers);
             double strength = strength(candidate);
-            double directionality = directionality(symptom, candidate, providers, consumers);
+            double directionality = directionality(symptom, candidate, knownProviders, consumers);
             double score = weights.temporal() * temporal
                     + weights.topological() * topological
                     + weights.strength() * strength
@@ -54,13 +57,14 @@ public final class CandidateScorer {
         return scored;
     }
 
-    /** Rewards "just before onset", tolerates the settle window after it, then drops to zero. */
+    /** Rewards "just before onset", fades faster over the settle window after it, then drops to zero. */
     double temporal(long onsetMillis, long candidateMillis, long settleMillis) {
         long before = onsetMillis - candidateMillis;
         if (before >= 0) {
             return Math.exp(-before / TEMPORAL_TAU_MILLIS);
         }
-        return -before <= settleMillis ? AFTER_ONSET_SCORE : 0.0;
+        // measured changes lag the real ones by an export interval or more, so just after onset still counts
+        return -before <= settleMillis ? Math.exp(2.0 * before / settleMillis) : 0.0;
     }
 
     /**

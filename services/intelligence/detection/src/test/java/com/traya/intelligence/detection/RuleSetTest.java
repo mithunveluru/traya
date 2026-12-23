@@ -12,6 +12,7 @@ class RuleSetTest {
             rules:
               - name: latency-spike
                 metric: "*duration*"
+                worse: up
                 z: 4
                 for: 60s
               - name: statistical-default
@@ -26,6 +27,8 @@ class RuleSetTest {
         assertThat(rules.rules()).hasSize(2);
         assertThat(rules.rules().get(0).forMillis()).isEqualTo(60_000);
         assertThat(rules.rules().get(1).forMillis()).isEqualTo(120_000);
+        assertThat(rules.rules().get(0).worse()).isEqualTo(Rule.Direction.UP);
+        assertThat(rules.rules().get(1).worse()).isEqualTo(Rule.Direction.BOTH);
     }
 
     @Test
@@ -36,9 +39,38 @@ class RuleSetTest {
     }
 
     @Test
+    void aRuleMayNameSeveralGlobs() {
+        Rule rule = new Rule("left", "*disk*free, *disk*free_*", 6, 0, Rule.Direction.DOWN);
+
+        assertThat(rule.matches("system.disk.free")).isTrue();
+        assertThat(rule.matches("disk_free_bytes")).isTrue();
+        assertThat(rule.matches("disk.freeze")).isFalse();
+    }
+
+    @Test
+    void theCountOfAHistogramIsTakenByTheRuleForThemWhateverItsName() {
+        RuleSet rules = RuleSet.parse(
+                """
+                rules:
+                  - name: traffic
+                    metric: "*duration*.count"
+                    histogram-counts: true
+                    z: 6
+                  - name: other
+                    metric: "*"
+                    z: 6
+                """);
+
+        assertThat(rules.match("body.size.count", true).orElseThrow().name()).isEqualTo("traffic");
+        assertThat(rules.match("body.size.count").orElseThrow().name()).isEqualTo("other");
+        assertThat(rules.match("http.duration.count").orElseThrow().name()).isEqualTo("traffic");
+    }
+
+    @Test
     void rejectsMalformedInput() {
         assertThatThrownBy(() -> RuleSet.parse("nothing: here")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RuleSet.parseDuration("soon")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Rule("bad", "*", -1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Rule("bad", "*", -1, 0, Rule.Direction.UP))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

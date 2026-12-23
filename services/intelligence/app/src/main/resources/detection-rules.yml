@@ -1,25 +1,91 @@
 # Starter detection rules (ARCHITECTURE §3.4). Order matters: first match wins.
-# z is a robust z-score against the sliding median+MAD baseline.
+# z is a robust z-score against the sliding baseline; worse is the direction that counts.
 rules:
+  # how often a histogram was recorded is traffic, whatever it measures; the name is for counts sent without their type
+  - name: request-drop
+    metric: "*duration*.count"
+    histogram-counts: true
+    worse: down
+    z: 6
+    for: 60s
   - name: latency-spike
     metric: "*duration*"
+    worse: up
     z: 4
     for: 60s
   - name: error-rate-spike
     metric: "*error*"
+    worse: up
     z: 4
+    for: 60s
+  # what is left of a resource: less is worse, more is relief. The words stand alone, so that freed, freeze,
+  # unavailable and idle_timeout do not match. Thresholds are those of the rule for the resource in use
+  - name: pool-left
+    metric: "*pool*.available*, *pool*_available*, *pool*idle, *pool*idle_connections*"
+    worse: down
+    z: 5
+    for: 60s
+  - name: cpu-left
+    metric: "*cpu*idle, *cpu*idle_*"
+    worse: down
+    z: 6
+    for: 60s
+  - name: memory-left
+    metric: "*memory*.available*, *memory*_available*, *MemAvailable*, *memory*free, *memory*free_*, *MemFree*"
+    worse: down
+    z: 6
+    for: 60s
+  - name: disk-left
+    metric: "*disk*.available*, *disk*_available*, *disk*free, *disk*free_*"
+    worse: down
+    z: 6
     for: 60s
   - name: saturation
     metric: "*pool*"
+    worse: up
     z: 5
     for: 60s
   # rate-limit / overload: a 429 storm is a high-precision user-facing symptom
   - name: overload
     metric: "*rate_limited*"
+    worse: up
     z: 4
     for: 60s
-  # statistical catch-all: anything else needs a stronger, longer deviation
+  # more traffic is not a fault; if it hurts, latency, errors or saturation show it
+  - name: traffic-drop
+    metric: "*.rate"
+    worse: down
+    z: 6
+    for: 60s
+  # resource use: a drop is relief or a restart, not saturation
+  - name: cpu
+    metric: "*cpu*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: memory
+    metric: "*memory*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: disk
+    metric: "*disk*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: sockets
+    metric: "*socket*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: queue
+    metric: "*queue*"
+    worse: up
+    z: 6
+    for: 60s
+  # statistical catch-all: the harmful direction is unknown, so either counts
   - name: statistical-default
     metric: "*"
+    worse: both
     z: 6
-    for: 90s
+    for: 60s

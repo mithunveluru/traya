@@ -6,6 +6,7 @@ import com.traya.intelligence.detection.RuleSet;
 import com.traya.intelligence.rca.HeuristicRanker;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -48,6 +49,7 @@ class SettingsController {
         described.put("name", rule.name());
         described.put("metric", rule.metricGlob());
         described.put("z", rule.zThreshold());
+        described.put("worse", rule.worse().name().toLowerCase(Locale.ROOT));
         described.put("for_seconds", rule.forMillis() / 1000);
         return described;
     }

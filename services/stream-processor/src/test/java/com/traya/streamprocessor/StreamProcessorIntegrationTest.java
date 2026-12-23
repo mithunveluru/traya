@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.traya.schema.SignalAvroMapper;
 import com.traya.schema.Topics;
+import com.traya.telemetry.DetectorWindows;
 import com.traya.telemetry.IdempotencyKeys;
 import com.traya.telemetry.Signal;
 import com.traya.telemetry.SignalType;
@@ -171,9 +172,15 @@ class StreamProcessorIntegrationTest {
         String severity = jdbc.queryForObject("SELECT severity FROM logs WHERE name = 'log'", String.class);
         assertThat(severity).isEqualTo("ERROR");
 
-        List<String> window = redis.opsForList().range("win:tnt_it:it-svc:it.metric", 0, -1);
-        assertThat(window).isNotEmpty();
-        assertThat(window.get(0)).endsWith(":7.5");
+        String chunk =
+                DetectorWindows.chunkKey("tnt_it", "it-svc", "it.metric{k=v}", DetectorWindows.chunk(TS / 1_000_000));
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() ->
+                        assertThat(redis.opsForHash().entries(chunk)).isEqualTo(Map.of(Long.toString(TS), "7.5")));
+        assertThat(redis.getExpire(chunk)).isPositive();
+        assertThat(redis.opsForZSet().score("wins:tnt_it:it-svc", "it.metric{k=v}"))
+                .isEqualTo(TS / 1_000_000);
+        assertThat(redis.opsForZSet().score("wins", "tnt_it:it-svc")).isNotNull();
     }
 
     @Test
@@ -188,6 +195,11 @@ class StreamProcessorIntegrationTest {
                 .isEqualTo(1));
         // FINAL collapses replacing-merge-tree rows sharing the idempotency key
         assertThat(count("metrics", "it.dup")).isEqualTo(1);
+        // the window store sees both deliveries and must not count them twice either
+        String chunk =
+                DetectorWindows.chunkKey("tnt_it", "it-svc", "it.dup{k=v}", DetectorWindows.chunk(TS / 1_000_000));
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(redis.opsForHash().size(chunk)).isEqualTo(1));
     }
 
     @Test

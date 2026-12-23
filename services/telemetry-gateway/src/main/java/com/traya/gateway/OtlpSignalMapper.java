@@ -1,6 +1,9 @@
 package com.traya.gateway;
 
 import com.google.protobuf.ByteString;
+import com.traya.telemetry.MetricMeaning;
+import com.traya.telemetry.MetricMeaning.Histogram;
+import com.traya.telemetry.MetricMeaning.Temporality;
 import com.traya.telemetry.Signal;
 import com.traya.telemetry.SignalType;
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest;
@@ -9,6 +12,8 @@ import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.common.v1.AnyValue;
 import io.opentelemetry.proto.common.v1.KeyValue;
 import io.opentelemetry.proto.logs.v1.LogRecord;
+import io.opentelemetry.proto.metrics.v1.AggregationTemporality;
+import io.opentelemetry.proto.metrics.v1.ExponentialHistogramDataPoint;
 import io.opentelemetry.proto.metrics.v1.Metric;
 import io.opentelemetry.proto.metrics.v1.NumberDataPoint;
 import io.opentelemetry.proto.resource.v1.Resource;
@@ -27,6 +32,14 @@ import java.util.Map;
 final class OtlpSignalMapper {
 
     record Mapped(List<Signal> signals, long dropped) {}
+
+    // stored under the name OpenTracing and Zipkin exporters already use for it
+    private static final Map<Span.SpanKind, String> KINDS = Map.of(
+            Span.SpanKind.SPAN_KIND_INTERNAL, "internal",
+            Span.SpanKind.SPAN_KIND_SERVER, "server",
+            Span.SpanKind.SPAN_KIND_CLIENT, "client",
+            Span.SpanKind.SPAN_KIND_PRODUCER, "producer",
+            Span.SpanKind.SPAN_KIND_CONSUMER, "consumer");
 
     private OtlpSignalMapper() {}
 
@@ -49,46 +62,147 @@ final class OtlpSignalMapper {
         switch (metric.getDataCase()) {
             case GAUGE -> {
                 for (NumberDataPoint p : metric.getGauge().getDataPointsList()) {
-                    dropped += addNumberPoint(metric.getName(), p, identity, tenantId, out);
+                    dropped += addNumberPoint(metric.getName(), p, null, identity, tenantId, out);
                 }
             }
             case SUM -> {
-                for (NumberDataPoint p : metric.getSum().getDataPointsList()) {
-                    dropped += addNumberPoint(metric.getName(), p, identity, tenantId, out);
+                var sum = metric.getSum();
+                for (NumberDataPoint p : sum.getDataPointsList()) {
+                    var meaning = meaning(
+                            sum.getAggregationTemporality(), sum.getIsMonotonic(), p.getStartTimeUnixNano(), null);
+                    dropped += addNumberPoint(metric.getName(), p, meaning, identity, tenantId, out);
                 }
             }
             case HISTOGRAM -> {
+                var temporality = metric.getHistogram().getAggregationTemporality();
                 for (var p : metric.getHistogram().getDataPointsList()) {
-                    if (p.getTimeUnixNano() == 0) {
-                        dropped++;
-                        continue;
-                    }
-                    Map<String, String> attrs = attributes(p.getAttributesList());
-                    out.add(build(
-                            metric.getName() + ".count",
-                            (double) p.getCount(),
+                    // bounds that do not fit the counts say nothing about either
+                    boolean buckets = p.getBucketCountsCount() == p.getExplicitBoundsCount() + 1;
+                    var histogram = new Histogram(
+                            p.hasSum() ? p.getSum() : null,
+                            buckets ? p.getExplicitBoundsList() : List.of(),
+                            buckets ? p.getBucketCountsList() : List.of());
+                    dropped += addHistogramPoint(
+                            metric.getName(),
                             p.getTimeUnixNano(),
-                            attrs,
+                            p.getCount(),
+                            histogram,
+                            meaning(temporality, true, p.getStartTimeUnixNano(), histogram),
+                            attributes(p.getAttributesList()),
                             identity,
-                            tenantId));
-                    out.add(build(
-                            metric.getName() + ".sum", p.getSum(), p.getTimeUnixNano(), attrs, identity, tenantId));
+                            tenantId,
+                            out);
                 }
             }
-            // ponytail: exponential histograms and summaries dropped until a consumer needs them
+            case EXPONENTIAL_HISTOGRAM -> {
+                var temporality = metric.getExponentialHistogram().getAggregationTemporality();
+                for (var p : metric.getExponentialHistogram().getDataPointsList()) {
+                    var histogram = explicitBuckets(p);
+                    dropped += addHistogramPoint(
+                            metric.getName(),
+                            p.getTimeUnixNano(),
+                            p.getCount(),
+                            histogram,
+                            meaning(temporality, true, p.getStartTimeUnixNano(), histogram),
+                            attributes(p.getAttributesList()),
+                            identity,
+                            tenantId,
+                            out);
+                }
+            }
+            // ponytail: summaries dropped until a consumer needs them
             default -> dropped += 1;
         }
         return dropped;
     }
 
     private static long addNumberPoint(
-            String name, NumberDataPoint p, ServiceIdentity identity, String tenantId, List<Signal> out) {
+            String name,
+            NumberDataPoint p,
+            MetricMeaning meaning,
+            ServiceIdentity identity,
+            String tenantId,
+            List<Signal> out) {
         if (p.getTimeUnixNano() == 0 || name.isBlank()) {
             return 1;
         }
         double value = p.getValueCase() == NumberDataPoint.ValueCase.AS_INT ? p.getAsInt() : p.getAsDouble();
-        out.add(build(name, value, p.getTimeUnixNano(), attributes(p.getAttributesList()), identity, tenantId));
+        out.add(build(
+                name, value, p.getTimeUnixNano(), attributes(p.getAttributesList()), meaning, identity, tenantId));
         return 0;
+    }
+
+    private static long addHistogramPoint(
+            String name,
+            long timestamp,
+            long count,
+            Histogram histogram,
+            MetricMeaning meaning,
+            Map<String, String> attrs,
+            ServiceIdentity identity,
+            String tenantId,
+            List<Signal> out) {
+        if (timestamp == 0) {
+            return 1;
+        }
+        out.add(build(name + ".count", (double) count, timestamp, attrs, meaning, identity, tenantId));
+        MetricMeaning sumMeaning = meaning == null
+                ? null
+                : new MetricMeaning(
+                        meaning.temporality(),
+                        true,
+                        meaning.startUnixNano(),
+                        new Histogram(histogram.sum(), List.of(), List.of()));
+        double sum = histogram.sum() == null ? 0 : histogram.sum();
+        out.add(build(name + ".sum", sum, timestamp, attrs, sumMeaning, identity, tenantId));
+        return 0;
+    }
+
+    /** Null when the sender did not say how its points add up, which leaves nothing but the value itself. */
+    private static MetricMeaning meaning(
+            AggregationTemporality temporality, boolean monotonic, long startUnixNano, Histogram histogram) {
+        Temporality known =
+                switch (temporality) {
+                    case AGGREGATION_TEMPORALITY_DELTA -> Temporality.DELTA;
+                    case AGGREGATION_TEMPORALITY_CUMULATIVE -> Temporality.CUMULATIVE;
+                    default -> null;
+                };
+        return known == null
+                ? null
+                : new MetricMeaning(known, monotonic, startUnixNano == 0 ? null : startUnixNano, histogram);
+    }
+
+    /** The same buckets with their bounds written out, so nothing after the gateway needs to know the scale. */
+    private static Histogram explicitBuckets(ExponentialHistogramDataPoint p) {
+        List<Double> bounds = new ArrayList<>();
+        List<Long> counts = new ArrayList<>();
+        var negative = p.getNegative();
+        int negatives = negative.getBucketCountsCount();
+        if (negatives > 0) {
+            bounds.add(-bound(p.getScale(), negative.getOffset() + negatives));
+            counts.add(0L);
+        }
+        for (int i = negatives - 1; i >= 0; i--) {
+            bounds.add(-bound(p.getScale(), negative.getOffset() + i));
+            counts.add(negative.getBucketCounts(i));
+        }
+        bounds.add(p.getZeroThreshold());
+        counts.add(p.getZeroCount());
+        var positive = p.getPositive();
+        if (positive.getBucketCountsCount() > 0) {
+            bounds.add(bound(p.getScale(), positive.getOffset()));
+            counts.add(0L);
+        }
+        for (int i = 0; i < positive.getBucketCountsCount(); i++) {
+            bounds.add(bound(p.getScale(), positive.getOffset() + i + 1));
+            counts.add(positive.getBucketCounts(i));
+        }
+        counts.add(0L);
+        return new Histogram(p.hasSum() ? p.getSum() : null, bounds, counts);
+    }
+
+    private static double bound(int scale, int index) {
+        return Math.pow(2, Math.scalb((double) index, -scale));
     }
 
     private static Signal build(
@@ -96,6 +210,7 @@ final class OtlpSignalMapper {
             double value,
             long timestamp,
             Map<String, String> attrs,
+            MetricMeaning meaning,
             ServiceIdentity identity,
             String tenantId) {
         return Signal.builder()
@@ -106,6 +221,7 @@ final class OtlpSignalMapper {
                 .name(name)
                 .timestampUnixNano(timestamp)
                 .value(value)
+                .metricMeaning(meaning)
                 .attributes(attrs)
                 .build();
     }
@@ -158,6 +274,10 @@ final class OtlpSignalMapper {
                         dropped++;
                         continue;
                     }
+                    Map<String, String> attrs = attributes(span.getAttributesList());
+                    if (KINDS.containsKey(span.getKind())) {
+                        attrs.put("span.kind", KINDS.get(span.getKind()));
+                    }
                     long duration = Math.max(0, span.getEndTimeUnixNano() - span.getStartTimeUnixNano());
                     signals.add(Signal.builder()
                             .tenantId(tenantId)
@@ -166,7 +286,7 @@ final class OtlpSignalMapper {
                             .type(SignalType.TRACE)
                             .name(span.getName().isBlank() ? "span" : span.getName())
                             .timestampUnixNano(span.getStartTimeUnixNano())
-                            .attributes(attributes(span.getAttributesList()))
+                            .attributes(attrs)
                             .traceId(hexOrNull(span.getTraceId()))
                             .spanId(hexOrNull(span.getSpanId()))
                             .parentSpanId(hexOrNull(span.getParentSpanId()))

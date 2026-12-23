@@ -99,7 +99,7 @@ class PactProviderTest {
         jdbc.update("INSERT INTO incident_events (incident_id, seq, ts, event_type, service_name, detail)"
                 + " VALUES ('inc_a1', 1, now(), 'onset', 'payment', 'detected change point')");
         jdbc.update("INSERT INTO analysis_results (id, incident_id, engine_version, candidates, confidence)"
-                + " VALUES ('ana_1', 'inc_a1', 'rca-1.0.0',"
+                + " VALUES ('ana_1', 'inc_a1', 'rca-1.1.0',"
                 + " '{\"topHypothesis\":\"payment pool exhaustion\",\"confidenceLabel\":\"High\"}', 0.92)");
     }
 }

@@ -3,6 +3,7 @@ package com.traya.intelligence.incident;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.traya.intelligence.correlation.RedisWindows;
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
 import com.traya.schema.Topics;
@@ -140,12 +141,11 @@ class IncidentClockIntegrationTest {
 
     @Test
     void detectionReadsItsWindowAndOnsetFromTheInjectedClock() {
-        String key = "win:tnt_loop:payment:http.server.duration.p99";
         for (int i = 0; i < 40; i++) {
-            seedSample(key, START.minusSeconds(14 * 60 - i * 15), 200 + (i % 3) * 0.01);
+            seedSample(START.minusSeconds(14 * 60 - i * 15), 200 + (i % 3) * 0.01);
         }
         for (int i = 0; i < 12; i++) {
-            seedSample(key, START.minusSeconds(80 - i * 7), 2800);
+            seedSample(START.minusSeconds(80 - i * 7), 2800);
         }
 
         detection.tick();
@@ -161,8 +161,8 @@ class IncidentClockIntegrationTest {
         assertThat(incidentTime(opened.get(0), "detected_at")).isEqualTo(START.plusSeconds(3));
     }
 
-    private void seedSample(String key, Instant at, double value) {
-        redis.opsForList().leftPush(key, at.toEpochMilli() * 1_000_000L + ":" + value);
+    private void seedSample(Instant at, double value) {
+        RedisWindows.add(redis, "tnt_loop", "payment", "http.server.duration.p99", at.toEpochMilli(), value);
     }
 
     @Test

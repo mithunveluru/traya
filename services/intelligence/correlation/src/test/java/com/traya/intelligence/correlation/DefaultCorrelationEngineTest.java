@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 class DefaultCorrelationEngineTest {
 
     private static final long ONSET = 1_700_000_000_000L;
+    // the recent value is its own z
+    private static final RobustStats.Baseline STANDARD = new RobustStats.Baseline(0, 1);
     private static final long LOOKBACK = 15 * 60 * 1_000;
     private static final long EXTENDED = 30 * 60 * 1_000;
     private static final long SETTLE = 2 * 60 * 1_000;
@@ -32,9 +34,9 @@ class DefaultCorrelationEngineTest {
     };
 
     private static final SeriesStatsSource SERIES = (tenant, services, onset, lookback) -> List.of(
-            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, ONSET - 60_000, 40),
-            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, ONSET - 60_000, 0.3),
-            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, ONSET, 2800));
+            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, STANDARD, ONSET - 60_000),
+            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, STANDARD, ONSET - 60_000),
+            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, STANDARD, ONSET));
 
     private static final ErrorSpanSource SPANS = (tenant, services, from, to) ->
             List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "db.query", 12, ONSET - 30_000));
@@ -63,6 +65,19 @@ class DefaultCorrelationEngineTest {
     }
 
     @Test
+    void aFailedCallNamesWhatWasCalledAndWhoCalledIt() {
+        ErrorSpanSource calls = (tenant, services, from, to) ->
+                List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "checkout", "Charge", 12, ONSET - 30_000));
+
+        CorrelationResult result = engine(CHANGES, SERIES, calls).correlate(SYMPTOM);
+
+        assertThat(result.candidates()).anySatisfy(c -> {
+            assertThat(c.candidate().service()).isEqualTo("payment");
+            assertThat(c.candidate().description()).isEqualTo("12 failed 'Charge' calls on payment from checkout");
+        });
+    }
+
+    @Test
     void cpuNormalAppearsAsNegativeEvidence() {
         CorrelationResult result = engine(CHANGES, SERIES, SPANS).correlate(SYMPTOM);
         assertThat(result.negativeEvidence()).hasSize(1);
@@ -71,6 +86,29 @@ class DefaultCorrelationEngineTest {
         assertThat(negative.description())
                 .contains("process.cpu.utilization normal")
                 .contains("checkout");
+    }
+
+    @Test
+    void theAttributeSetsOfAMetricCountOnceAsTheWorstOfThem() {
+        SeriesStatsSource routes = (tenant, services, onset, lookback) -> List.of(
+                attributed("payment", "db.duration.p95", "table=a", 4.0),
+                attributed("payment", "db.duration.p95", "table=b", 9.0),
+                attributed("checkout", "http.server.duration.p99", "http.route=/pay", 8.0),
+                attributed("checkout", "process.cpu.utilization", "pod=a", 0.3),
+                attributed("checkout", "process.cpu.utilization", "pod=b", 2.0));
+
+        CorrelationResult result = engine((t, s, f, to) -> List.of(), routes, (t, s, f, to) -> List.of())
+                .correlate(SYMPTOM);
+
+        assertThat(result.candidates())
+                .singleElement()
+                .satisfies(c -> assertThat(c.candidate().description()).isEqualTo("db.duration.p95 on payment z=+9.0"));
+        // one busy pod is enough to not call the cpu normal
+        assertThat(result.negativeEvidence()).isEmpty();
+    }
+
+    private static SeriesStatsSource.SeriesZ attributed(String service, String metric, String attributes, double z) {
+        return new SeriesStatsSource.SeriesZ(service, metric, attributes, z, STANDARD, ONSET);
     }
 
     @Test

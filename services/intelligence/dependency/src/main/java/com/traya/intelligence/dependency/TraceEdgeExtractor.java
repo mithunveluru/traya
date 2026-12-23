@@ -12,7 +12,7 @@ import java.util.Map;
  * Turns raw spans into caller→callee observations. Spans of one trace share
  * a Kafka partition, so a small per-trace buffer is enough to pair children
  * with parents even when children arrive first (they usually end first).
- * Resource dependencies (db.system attribute) resolve immediately.
+ * Resource dependencies (db.system.name, or db.system before it) resolve immediately.
  *
  * <p>Not thread-safe; call from the single consumer thread.
  */
@@ -43,7 +43,10 @@ public final class TraceEdgeExtractor {
         trace.lastSeenMillis = Math.max(trace.lastSeenMillis, tsMillis);
         trace.spansById.put(span.spanId(), new SpanInfo(span.serviceName(), tsMillis, latencyMs(span), isError(span)));
 
-        String dbSystem = span.attributes().get("db.system");
+        String dbSystem = span.attributes().get("db.system.name");
+        if (dbSystem == null || dbSystem.isBlank()) {
+            dbSystem = span.attributes().get("db.system");
+        }
         if (dbSystem != null && !dbSystem.isBlank()) {
             edges.add(new EdgeObservation(
                     span.tenantId(), span.serviceName(), "db:" + dbSystem, tsMillis, latencyMs(span), isError(span)));

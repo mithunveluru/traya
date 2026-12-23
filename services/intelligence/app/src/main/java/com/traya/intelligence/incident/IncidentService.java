@@ -19,7 +19,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Incident lifecycle, grouping, and de-dup (ARCHITECTURE §3.4): a service
@@ -39,6 +41,7 @@ public class IncidentService {
     private final IncidentPublisher publisher;
     private final Clock clock;
     private final long staleFiringMillis;
+    private final TransactionTemplate transaction;
 
     IncidentService(
             JdbcTemplate jdbc,
@@ -46,6 +49,7 @@ public class IncidentService {
             DependencyGraph graph,
             IncidentPublisher publisher,
             Clock clock,
+            PlatformTransactionManager transactions,
             @Value("${traya.incident.stale-firing-ms:300000}") long staleFiringMillis) {
         this.jdbc = jdbc;
         this.registry = registry;
@@ -53,6 +57,7 @@ public class IncidentService {
         this.publisher = publisher;
         this.clock = clock;
         this.staleFiringMillis = staleFiringMillis;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     @Transactional
@@ -120,16 +125,22 @@ public class IncidentService {
                         + " AND EXISTS (SELECT 1 FROM incident_series s WHERE s.incident_id = i.id)"
                         + " AND NOT EXISTS (SELECT 1 FROM incident_series s WHERE s.incident_id = i.id AND s.firing)");
         for (Map<String, Object> row : settled) {
-            resolve(String.valueOf(row.get("id")), String.valueOf(row.get("tenant_id")));
+            // status and timeline together: no later sweep returns to an incident already marked resolved
+            transaction.executeWithoutResult(
+                    tx -> resolve(String.valueOf(row.get("id")), String.valueOf(row.get("tenant_id"))));
         }
     }
 
-    /** Keeps a still-firing series from ageing out of the sweep. */
-    public void touchFiring(String tenantId, String service, String metric) {
-        jdbc.update(
+    /**
+     * Keeps a still-firing series from ageing out of the sweep. False when no incident holds it any more. The status of
+     * the incident is left out on purpose: one closed by hand keeps its firing series, so it does not come right back.
+     */
+    public boolean touchFiring(String tenantId, String service, String metric) {
+        int held = jdbc.update(
                 "UPDATE incident_series SET last_fired_at = ? WHERE series_key = ? AND firing",
                 Timestamp.from(clock.instant()),
                 tenantId + ":" + service + ":" + metric);
+        return held > 0;
     }
 
     private void openIncident(

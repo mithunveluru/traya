@@ -2,10 +2,13 @@ package com.traya.intelligence.correlation;
 
 import com.traya.intelligence.dependency.DependencyGraph;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -78,8 +81,8 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
     private static final System.Logger LOG = System.getLogger(DefaultCorrelationEngine.class.getName());
 
     /** §8: a store outage degrades analysis to "score on present evidence", it never fails it. */
-    private static <T> List<T> presentEvidence(
-            String source, Set<String> degraded, java.util.function.Supplier<List<T>> read) {
+    private static <T> Collection<T> presentEvidence(
+            String source, Set<String> degraded, java.util.function.Supplier<? extends Collection<T>> read) {
         try {
             return read.get();
         } catch (RuntimeException e) {
@@ -107,8 +110,8 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
         for (var stat : presentEvidence(
                 "metric windows",
                 degraded,
-                () -> series.seriesStats(
-                        symptom.tenantId(), closure, symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS, lookback))) {
+                () -> worstPerMetric(series.changes(
+                        symptom.tenantId(), closure, symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS, lookback)))) {
             boolean isSymptomItself = stat.service().equals(symptom.service())
                     && stat.metricName().equals(symptom.signalName());
             if (Math.abs(stat.z()) >= ANOMALY_Z_THRESHOLD && !isSymptomItself) {
@@ -127,7 +130,11 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
             candidates.add(new Candidate(
                     Candidate.Type.TRACE,
                     group.service(),
-                    group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'",
+                    group.caller(),
+                    group.caller().isEmpty()
+                            ? group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'"
+                            : group.errorCount() + " failed '" + group.spanName() + "' calls on " + group.service()
+                                    + " from " + group.caller(),
                     group.firstSeenMillis(),
                     // error volume as a damped strength proxy: localization evidence
                     // corroborates, it must not outweigh strong statistical signals
@@ -137,17 +144,29 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
         return candidates;
     }
 
+    /** The attribute sets of one metric are one piece of evidence, as strong as the one that strayed furthest. */
+    private static Collection<SeriesStatsSource.SeriesZ> worstPerMetric(List<SeriesStatsSource.SeriesZ> stats) {
+        Map<List<String>, SeriesStatsSource.SeriesZ> worst = new LinkedHashMap<>();
+        for (var stat : stats) {
+            worst.merge(
+                    List.of(stat.service(), stat.metricName()),
+                    stat,
+                    (a, b) -> Math.abs(b.z()) > Math.abs(a.z()) ? b : a);
+        }
+        return worst.values();
+    }
+
     /** Saturation metrics that stayed normal on the symptom service rule out resource exhaustion. */
     private List<Evidence> negativeEvidence(Symptom symptom, long lookback, Set<String> degraded) {
         List<Evidence> negatives = new ArrayList<>();
         for (var stat : presentEvidence(
                 "metric windows",
                 degraded,
-                () -> series.seriesStats(
+                () -> worstPerMetric(series.changes(
                         symptom.tenantId(),
                         Set.of(symptom.service()),
                         symptom.onsetMillis() - PRE_ONSET_SLACK_MILLIS,
-                        lookback))) {
+                        lookback)))) {
             String name = stat.metricName().toLowerCase(Locale.ROOT);
             // ponytail: name-substring heuristic for saturation metrics, replace with metric metadata later
             boolean saturation = name.contains("cpu") || name.contains("memory") || name.contains("mem.");

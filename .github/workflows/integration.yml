@@ -48,6 +48,8 @@ jobs:
           export TRAYA_AUTH_SECRET="$(openssl rand -hex 32)"
           export TRAYA_INGEST_TOKENS="$(scripts/scenarios/repeat.sh --tokens "$RUNS")"
           mkdir -p "$LOGS"
+          # three builds at once overwrite each other's generated sources
+          ./gradlew :services:telemetry-gateway:classes :services:stream-processor:classes :services:intelligence:app:classes --quiet
           ./gradlew :services:telemetry-gateway:bootRun --quiet >"$LOGS/telemetry-gateway.log" 2>&1 &
           ./gradlew :services:stream-processor:bootRun --quiet >"$LOGS/stream-processor.log" 2>&1 &
           ./gradlew :services:intelligence:app:bootRun --quiet >"$LOGS/intelligence.log" 2>&1 &

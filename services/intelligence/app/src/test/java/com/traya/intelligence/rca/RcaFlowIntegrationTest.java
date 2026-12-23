@@ -3,6 +3,7 @@ package com.traya.intelligence.rca;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.traya.intelligence.correlation.RedisWindows;
 import com.traya.intelligence.correlation.Symptom;
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.dependency.EdgeObservation;
@@ -94,14 +95,13 @@ class RcaFlowIntegrationTest {
 
     private void seedWindow(String service, String metric, double baseline, double spikeValue) {
         long now = System.currentTimeMillis();
-        String key = "win:tnt_rit:" + service + ":" + metric;
         for (int i = 0; i < 40; i++) {
-            long tsNanos = (now - 14 * 60_000 + i * 20_000) * 1_000_000L;
-            redis.opsForList().leftPush(key, tsNanos + ":" + (baseline + (i % 3) * 0.01));
+            long tsMillis = now - 14 * 60_000 + i * 20_000;
+            RedisWindows.add(redis, "tnt_rit", service, metric, tsMillis, baseline + (i % 3) * 0.01);
         }
         for (int i = 0; i < 12; i++) {
-            long tsNanos = (now - 80_000 + i * 7_000) * 1_000_000L;
-            redis.opsForList().leftPush(key, tsNanos + ":" + spikeValue);
+            long tsMillis = now - 80_000 + i * 7_000;
+            RedisWindows.add(redis, "tnt_rit", service, metric, tsMillis, spikeValue);
         }
     }
 
@@ -139,7 +139,7 @@ class RcaFlowIntegrationTest {
                 "SELECT id, engine_version, confidence, candidates FROM analysis_results"
                         + " WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
                 incidentId);
-        assertThat(analysis.get("engine_version")).isEqualTo("rca-1.0.0");
+        assertThat(analysis.get("engine_version")).isEqualTo("rca-1.1.0");
         assertThat((double) analysis.get("confidence")).isGreaterThan(0);
         assertThat(analysis.get("candidates").toString()).contains("deploy v9.9");
 

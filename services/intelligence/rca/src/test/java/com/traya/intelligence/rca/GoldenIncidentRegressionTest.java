@@ -7,6 +7,7 @@ import com.traya.intelligence.correlation.ChangeEventSource;
 import com.traya.intelligence.correlation.DefaultCorrelationEngine;
 import com.traya.intelligence.correlation.ErrorSpanSource;
 import com.traya.intelligence.correlation.Evidence;
+import com.traya.intelligence.correlation.RobustStats;
 import com.traya.intelligence.correlation.ScoringWeights;
 import com.traya.intelligence.correlation.SeriesStatsSource;
 import com.traya.intelligence.correlation.Symptom;
@@ -25,6 +26,8 @@ import org.junit.jupiter.api.Test;
 class GoldenIncidentRegressionTest {
 
     private static final long ONSET = 1_737_045_720_000L; // 2025-01-16T10:02:00Z
+    // the recent value is its own z
+    private static final RobustStats.Baseline STANDARD = new RobustStats.Baseline(0, 1);
     private static final Symptom SYMPTOM = new Symptom("acme", "checkout", "http.server.duration.p99", ONSET);
 
     // recorded world: checkout → payment → db; deploy 2 min before onset;
@@ -37,9 +40,9 @@ class GoldenIncidentRegressionTest {
         ChangeEventSource changes = (tenant, services, from, to) -> List.of(
                 new ChangeEventSource.ChangeEvent("payment", "deploy", "v2.3.1", ONSET - 2 * 60_000, "evt_5561"));
         SeriesStatsSource series = (tenant, services, onset, lookback) -> List.of(
-                new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, ONSET - 60_000, 18),
-                new SeriesStatsSource.SeriesZ("payment", "db.client.duration", 5.0, ONSET - 50_000, 210),
-                new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, ONSET, 0.31));
+                new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, STANDARD, ONSET - 60_000),
+                new SeriesStatsSource.SeriesZ("payment", "db.client.duration", 5.0, STANDARD, ONSET - 50_000),
+                new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, STANDARD, ONSET));
         ErrorSpanSource spans = (tenant, services, from, to) ->
                 List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "db.query", 12, ONSET - 30_000));
 
@@ -82,7 +85,7 @@ class GoldenIncidentRegressionTest {
 
         // change-awareness: the deploy is present as a first-class ranked candidate
         assertThat(order).anyMatch(d -> d.contains("deploy v2.3.1"));
-        assertThat(rca.engineVersion()).isEqualTo("rca-1.0.0");
+        assertThat(rca.engineVersion()).isEqualTo("rca-1.1.0");
     }
 
     @Test
@@ -90,8 +93,8 @@ class GoldenIncidentRegressionTest {
         // two unrelated services, same anomaly shape, no topology to separate them
         DependencyGraph emptyGraph = new InMemoryDependencyGraph();
         SeriesStatsSource series = (tenant, services, onset, lookback) -> List.of(
-                new SeriesStatsSource.SeriesZ("svc-a", "latency", 5.0, ONSET - 60_000, 100),
-                new SeriesStatsSource.SeriesZ("svc-b", "latency", 5.1, ONSET - 60_000, 100));
+                new SeriesStatsSource.SeriesZ("svc-a", "latency", 5.0, STANDARD, ONSET - 60_000),
+                new SeriesStatsSource.SeriesZ("svc-b", "latency", 5.1, STANDARD, ONSET - 60_000));
         DefaultCorrelationEngine engine = new DefaultCorrelationEngine(
                 (t, s, f, to) -> List.of(),
                 series,

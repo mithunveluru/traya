@@ -25,6 +25,34 @@
     { "name": "parent_span_id", "type": ["null", "string"], "default": null },
     { "name": "duration_nanos", "type": ["null", "long"], "default": null },
     { "name": "status_code", "type": ["null", "string"], "default": null },
-    { "name": "idempotency_key", "type": "string" }
+    { "name": "idempotency_key", "type": "string" },
+    {
+      "name": "temporality",
+      "type": [
+        "null",
+        { "type": "enum", "name": "MetricTemporality", "symbols": ["DELTA", "CUMULATIVE"] }
+      ],
+      "default": null,
+      "doc": "Set for sums and histograms, together with monotonic. Without it the value is a level"
+    },
+    { "name": "monotonic", "type": ["null", "boolean"], "default": null },
+    { "name": "start_time_unix_nano", "type": ["null", "long"], "default": null },
+    {
+      "name": "histogram",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "MetricHistogram",
+          "fields": [
+            { "name": "sum", "type": ["null", "double"], "default": null },
+            { "name": "bounds", "type": { "type": "array", "items": "double" }, "default": [] },
+            { "name": "counts", "type": { "type": "array", "items": "long" }, "default": [] }
+          ]
+        }
+      ],
+      "default": null,
+      "doc": "On both signals of a histogram point, with buckets on the .count one only. The last bucket is unbounded"
+    }
   ]
 }

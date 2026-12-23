@@ -74,6 +74,22 @@ class TraceEdgeExtractorTest {
     }
 
     @Test
+    void theStableDatabaseAttributeYieldsAResourceEdge() {
+        List<EdgeObservation> edges = new TraceEdgeExtractor()
+                .observe(span("svc-a", "tr1", "p1", null, Map.of("db.system.name", "postgresql")));
+        assertThat(edges).singleElement().satisfies(edge -> assertThat(edge.callee())
+                .isEqualTo("db:postgresql"));
+    }
+
+    @Test
+    void aBlankDatabaseAttributeDoesNotHideTheOldOne() {
+        List<EdgeObservation> edges = new TraceEdgeExtractor()
+                .observe(span("svc-a", "tr1", "p1", null, Map.of("db.system.name", "", "db.system", "redis")));
+        assertThat(edges).singleElement().satisfies(edge -> assertThat(edge.callee())
+                .isEqualTo("db:redis"));
+    }
+
+    @Test
     void tracesAreIsolatedFromEachOther() {
         TraceEdgeExtractor extractor = new TraceEdgeExtractor();
         extractor.observe(span("svc-a", "tr1", "p1", null));
