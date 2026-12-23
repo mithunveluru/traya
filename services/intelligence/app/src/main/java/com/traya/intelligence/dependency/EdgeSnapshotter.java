@@ -1,5 +1,6 @@
 package com.traya.intelligence.dependency;
 
+import com.traya.intelligence.scheduler.SchedulerLease;
 import java.sql.Timestamp;
 import java.util.List;
 import org.slf4j.Logger;
@@ -12,6 +13,10 @@ import org.springframework.stereotype.Component;
  * Periodically snapshots the in-memory graph to Postgres service_edges. The
  * snapshot serves queries and history; rebuild-on-boot comes from Kafka
  * replay, so this is write-only.
+ *
+ * <p>Every replica builds the same graph from its own replay of
+ * traces.events, so one writer is enough and they would only overwrite each
+ * other with equivalent rows.
  */
 @Component
 class EdgeSnapshotter {
@@ -20,13 +25,21 @@ class EdgeSnapshotter {
 
     private final DependencyGraph graph;
     private final JdbcTemplate jdbc;
+    private final SchedulerLease lease;
 
-    EdgeSnapshotter(DependencyGraph graph, JdbcTemplate jdbc) {
+    EdgeSnapshotter(DependencyGraph graph, JdbcTemplate jdbc, SchedulerLease lease) {
         this.graph = graph;
         this.jdbc = jdbc;
+        this.lease = lease;
     }
 
     @Scheduled(fixedDelayString = "${traya.dependency.snapshot-interval-ms:60000}")
+    void scheduledSnapshot() {
+        if (lease.isLeader()) {
+            snapshot();
+        }
+    }
+
     void snapshot() {
         for (String tenant : graph.tenants()) {
             List<ServiceEdge> edges = graph.edges(tenant);

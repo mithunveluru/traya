@@ -86,7 +86,7 @@ class IncidentEngineIntegrationTest {
     @Autowired
     IncidentService incidents;
 
-    /** An incident as a restart would leave it: firing rows in Postgres, nothing in memory. */
+    /** An incident whose series stopped reporting: firing rows in Postgres, no window left to recover. */
     private void seedOpenIncident(String incidentId, String seriesKey, double peakZ, long lastFiredAgoMillis) {
         jdbc.update("INSERT INTO tenants (id, name) VALUES ('tnt_sweep', 'sweep') ON CONFLICT DO NOTHING");
         jdbc.update(
@@ -106,7 +106,7 @@ class IncidentEngineIntegrationTest {
         return jdbc.queryForObject("SELECT status FROM incidents WHERE id = ?", String.class, incidentId);
     }
 
-    // the restart case: in-memory detector state is gone, so no recovery ever arrives
+    // the window aged out of redis, so the detector never sees the series again
     @Test
     void firingSeriesThatGoesSilentIsSweptAndTheIncidentResolves() {
         seedOpenIncident("inc_stale", "tnt_sweep:svc:metric", 6.0, 10 * 60_000);

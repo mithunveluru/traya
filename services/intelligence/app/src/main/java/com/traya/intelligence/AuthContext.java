@@ -16,4 +16,10 @@ public final class AuthContext {
         }
         return tenant;
     }
+
+    /** Who a lifecycle transition is attributed to; the audit trail is worthless without it. */
+    public static String actor(Authentication authentication) {
+        String subject = ((Jwt) authentication.getPrincipal()).getSubject();
+        return subject == null || subject.isBlank() ? "unknown" : subject;
+    }
 }

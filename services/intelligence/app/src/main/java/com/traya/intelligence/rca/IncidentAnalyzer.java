@@ -32,6 +32,7 @@ import org.springframework.boot.actuate.health.HealthIndicator;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * incidents.events → correlation → ranked RCA persisted with its evidence
@@ -39,6 +40,9 @@ import org.springframework.stereotype.Component;
  * late-attaching signals incrementally refresh the conclusion; every run is
  * a new versioned analysis_results row. Offsets commit only after
  * persistence — an intelligence outage delays RCA, never loses it.
+ *
+ * <p>The analysis, its evidence and its outbox event commit in one
+ * transaction, so a partially written conclusion never gets announced.
  */
 @Component
 class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
@@ -53,7 +57,8 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
     private final CorrelationEngine engine;
     private final RootCauseRanker ranker;
     private final JdbcTemplate jdbc;
-    private final com.traya.intelligence.incident.IncidentPublisher publisher;
+    private final com.traya.intelligence.notify.IncidentOutbox outbox;
+    private final TransactionTemplate transactions;
     private final Counter analyses;
     private final Counter skipped;
     private final Timer analysisTimer;
@@ -67,12 +72,14 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
             CorrelationEngine engine,
             RootCauseRanker ranker,
             JdbcTemplate jdbc,
-            com.traya.intelligence.incident.IncidentPublisher publisher,
+            com.traya.intelligence.notify.IncidentOutbox outbox,
+            TransactionTemplate transactions,
             MeterRegistry meterRegistry) {
         this.engine = engine;
         this.ranker = ranker;
         this.jdbc = jdbc;
-        this.publisher = publisher;
+        this.outbox = outbox;
+        this.transactions = transactions;
         this.deserializer = new KafkaAvroDeserializer();
         this.deserializer.configure(
                 Map.of(
@@ -147,6 +154,11 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
         if (event.getKind() != IncidentEventKind.OPENED && event.getKind() != IncidentEventKind.UPDATED) {
             return;
         }
+        // assigning or annotating is bookkeeping, not evidence, so it must not re-run rca
+        if (event.getDetail().keySet().stream()
+                .anyMatch(key -> com.traya.intelligence.incident.IncidentLifecycle.LIFECYCLE.contentEquals(key))) {
+            return;
+        }
         try {
             Symptom symptom = symptomFor(event);
             if (symptom == null) {
@@ -158,7 +170,7 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
                             + " WHERE id = ? AND status IN ('open', 'analyzed')",
                     incidentId);
             RcaResult rca = analysisTimer.record(() -> ranker.rank(engine.correlate(symptom)));
-            persist(incidentId, symptom.tenantId(), rca);
+            transactions.executeWithoutResult(status -> persist(incidentId, symptom.tenantId(), rca));
             analyses.increment();
             for (String source : rca.degradedSources()) {
                 meterRegistry
@@ -264,7 +276,7 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
                 incidentId,
                 summary,
                 incidentId);
-        publisher.publish(
+        outbox.record(
                 tenantId,
                 incidentId,
                 IncidentEventKind.ANALYZED,

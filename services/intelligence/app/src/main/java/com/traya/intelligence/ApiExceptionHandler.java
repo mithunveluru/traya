@@ -20,6 +20,11 @@ class ApiExceptionHandler {
         return envelope(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
     }
 
+    @ExceptionHandler(java.util.NoSuchElementException.class)
+    ResponseEntity<Map<String, Map<String, String>>> notFound(java.util.NoSuchElementException e) {
+        return envelope(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, Map<String, String>>> internal(Exception e) {
         log.error("unhandled api error", e);

@@ -2,7 +2,9 @@ package com.traya.intelligence.incident;
 
 import com.traya.intelligence.dependency.DependencyGraph;
 import com.traya.intelligence.detection.Severity;
+import com.traya.intelligence.notify.IncidentOutbox;
 import com.traya.intelligence.registry.ServiceRegistry;
+import com.traya.intelligence.scheduler.SchedulerLease;
 import com.traya.schema.avro.IncidentEventKind;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -25,6 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  * with an open incident attaches new signals; anomalies on graph-related
  * services collapse into one incident with source/victim roles; severity is
  * recomputed from magnitude × blast radius as the blast grows.
+ *
+ * <p>Every transition records its event in the outbox inside the same
+ * transaction, so no notification can describe a change that rolled back.
  */
 @Component
 public class IncidentService {
@@ -35,19 +40,28 @@ public class IncidentService {
     private final JdbcTemplate jdbc;
     private final ServiceRegistry registry;
     private final DependencyGraph graph;
-    private final IncidentPublisher publisher;
+    private final IncidentOutbox outbox;
+    private final IncidentTimeline timeline;
+    private final SchedulerLease lease;
     private final long staleFiringMillis;
 
     IncidentService(
             JdbcTemplate jdbc,
             ServiceRegistry registry,
             DependencyGraph graph,
-            IncidentPublisher publisher,
+            IncidentOutbox outbox,
+            IncidentTimeline timeline,
+            SchedulerLease lease,
             @Value("${traya.incident.stale-firing-ms:300000}") long staleFiringMillis) {
+        if (staleFiringMillis <= 0) {
+            throw new IllegalArgumentException("traya.incident.stale-firing-ms must be > 0, got " + staleFiringMillis);
+        }
         this.jdbc = jdbc;
         this.registry = registry;
         this.graph = graph;
-        this.publisher = publisher;
+        this.outbox = outbox;
+        this.timeline = timeline;
+        this.lease = lease;
         this.staleFiringMillis = staleFiringMillis;
     }
 
@@ -86,12 +100,18 @@ public class IncidentService {
         resolveSettledIncidents();
     }
 
-    /**
-     * A series that simply stops reporting never emits a recovery, and the
-     * detector's own state machine is in memory too — so after a restart the
-     * only thing that can settle an incident is the age of its last breach.
-     */
     @Scheduled(fixedDelayString = "${traya.incident.sweep-interval-ms:60000}")
+    void scheduledSweep() {
+        if (lease.isLeader()) {
+            sweepStaleFiringSeries();
+        }
+    }
+
+    /**
+     * A series that simply stops reporting never emits a recovery — its window
+     * ages out of Redis, so the detector stops seeing it at all and the age of
+     * the last breach is the only thing left to settle the incident.
+     */
     void sweepStaleFiringSeries() {
         try {
             int settled = jdbc.update(
@@ -153,7 +173,7 @@ public class IncidentService {
         timeline(id, onsetMillis, "onset", service, "detected change point");
         timeline(id, System.currentTimeMillis(), "detect", service, detail);
         recordFiring(id, seriesKey, z);
-        publisher.publish(
+        outbox.record(
                 tenantId,
                 id,
                 IncidentEventKind.OPENED,
@@ -173,8 +193,7 @@ public class IncidentService {
         timeline(incidentId, System.currentTimeMillis(), "signal", service, detail);
         recordFiring(incidentId, seriesKey, z);
         reassess(incidentId, tenantId);
-        publisher.publish(
-                tenantId, incidentId, IncidentEventKind.UPDATED, Map.of("service", service, "detail", detail));
+        outbox.record(tenantId, incidentId, IncidentEventKind.UPDATED, Map.of("service", service, "detail", detail));
     }
 
     /** A related service joined the blast: collapse into one incident with roles. */
@@ -206,7 +225,7 @@ public class IncidentService {
         timeline(incidentId, System.currentTimeMillis(), "attach", service, detail + " [" + role + "]");
         recordFiring(incidentId, seriesKey, z);
         reassess(incidentId, tenantId);
-        publisher.publish(
+        outbox.record(
                 tenantId,
                 incidentId,
                 IncidentEventKind.UPDATED,
@@ -248,7 +267,7 @@ public class IncidentService {
                 incidentId);
         if (updated > 0) {
             timeline(incidentId, System.currentTimeMillis(), "resolve", null, "all signals recovered");
-            publisher.publish(tenantId, incidentId, IncidentEventKind.RESOLVED, Map.of());
+            outbox.record(tenantId, incidentId, IncidentEventKind.RESOLVED, Map.of());
             log.info("incident {} resolved", incidentId);
         }
     }
@@ -281,14 +300,6 @@ public class IncidentService {
     }
 
     private void timeline(String incidentId, long tsMillis, String type, String service, String detail) {
-        jdbc.update(
-                "INSERT INTO incident_events (incident_id, seq, ts, event_type, service_name, detail)"
-                        + " SELECT ?, coalesce(max(seq), 0) + 1, ?, ?, ?, ? FROM incident_events WHERE incident_id = ?",
-                incidentId,
-                new Timestamp(tsMillis),
-                type,
-                service,
-                detail,
-                incidentId);
+        timeline.append(incidentId, tsMillis, type, service, detail);
     }
 }
