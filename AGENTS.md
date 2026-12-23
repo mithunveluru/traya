@@ -119,6 +119,7 @@ Default section order:
 - `frontend/dashboard/AGENTS.md`: React dashboard
 - `infrastructure/AGENTS.md`: compose stack, migrations, k6, Prometheus, Grafana
 - `scripts/AGENTS.md`: live scenarios and chaos checks
+- `eval/AGENTS.md`: accuracy benchmark on recorded public telemetry
 
 Owned here: root Gradle and pnpm config, `config/checkstyle`, `contracts/pacts`, `.github/workflows`, `.githooks`, `docs`, `README.md`, `ARCHITECTURE.md` (design source of truth).
 
