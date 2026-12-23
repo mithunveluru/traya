@@ -15,6 +15,9 @@ subprojects {
     group = "com.traya"
     version = "0.1.0-SNAPSHOT"
 
+    // the spring boot version wins over the one each module asks for
+    extra["testcontainers.version"] = "1.21.4"
+
     repositories {
         mavenCentral()
     }
