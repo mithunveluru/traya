@@ -1,6 +1,8 @@
 package com.traya.intelligence.dependency;
 
 import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,19 +22,25 @@ class EdgeSnapshotter {
 
     private final DependencyGraph graph;
     private final JdbcTemplate jdbc;
+    private final Clock clock;
 
-    EdgeSnapshotter(DependencyGraph graph, JdbcTemplate jdbc) {
+    EdgeSnapshotter(DependencyGraph graph, JdbcTemplate jdbc, Clock clock) {
         this.graph = graph;
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
-    @Scheduled(fixedDelayString = "${traya.dependency.snapshot-interval-ms:60000}")
+    @Scheduled(fixedDelayString = "#{@clockWiring.realMillis(${traya.dependency.snapshot-interval-ms:60000})}")
     void snapshot() {
         for (String tenant : graph.tenants()) {
             List<ServiceEdge> edges = graph.edges(tenant);
             try {
                 // tenant auto-registration proper lands with the service registry (#9)
-                jdbc.update("INSERT INTO tenants (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING", tenant, tenant);
+                jdbc.update(
+                        "INSERT INTO tenants (id, name, created_at) VALUES (?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                        tenant,
+                        tenant,
+                        Timestamp.from(clock.instant()));
                 for (ServiceEdge edge : edges) {
                     jdbc.update(
                             "INSERT INTO service_edges (tenant_id, caller, callee, weight, last_seen)"
@@ -46,8 +54,9 @@ class EdgeSnapshotter {
                             new Timestamp(edge.lastSeenMillis()));
                 }
                 jdbc.update(
-                        "DELETE FROM service_edges WHERE tenant_id = ? AND last_seen < now() - interval '30 minutes'",
-                        tenant);
+                        "DELETE FROM service_edges WHERE tenant_id = ? AND last_seen < ?",
+                        tenant,
+                        Timestamp.from(clock.instant().minus(Duration.ofMinutes(30))));
             } catch (RuntimeException e) {
                 log.warn("service_edges snapshot failed for tenant {}: {}", tenant, e.toString());
             }

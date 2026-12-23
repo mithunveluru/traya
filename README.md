@@ -325,6 +325,25 @@ corpus that makes a calibrated model possible later.
 
 ---
 
+### Measured accuracy
+
+Traya is not accurate yet. These numbers come from recorded faults in the public
+[RCAEval](https://github.com/phamquiluan/RCAEval) benchmark, replayed through
+the real pipeline with `rca-1.0.0`:
+
+- About 63 false alarms per hour of healthy telemetry
+- Working alone, the right service ranks first in 121 of 362 cases (33%)
+- Told the fault time, where traces give it a dependency graph, 41 of 59 (69%).
+  Picking the service with the highest anomaly score gets 54 (92%)
+- Told the fault time, without traces around the entry service, 6 of 289 (2%),
+  because Traya can then only consider that one service. Highest anomaly score
+  gets 186 (64%)
+
+The faults were injected into demo systems; they are not production incidents.
+Details, limits and how to rerun: [docs/progress.md](docs/progress.md). Raw
+results: [docs/results](docs/results/rca-1.0.0-development/results.json).
+`make eval` runs a six-case version.
+
 ## Integrating Your Services
 
 Traya contains no project-specific logic. Any OpenTelemetry-instrumented

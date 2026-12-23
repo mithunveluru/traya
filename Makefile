@@ -6,7 +6,7 @@ include .env
 export
 endif
 
-.PHONY: up down test build lint hooks seed register-schemas secret token chaos
+.PHONY: up down test build lint hooks seed register-schemas secret token chaos eval
 
 up:
 	$(COMPOSE) up -d
@@ -40,6 +40,10 @@ token:
 
 chaos:
 	bash scripts/chaos/run-all.sh
+
+# SPLIT=ci|development, SPEED, WORKERS, DATASETS, SHARD=I/N; starts and removes its own stack
+eval:
+	bash eval/run.sh
 
 seed:
 	$(COMPOSE) exec -T postgres psql -U "$${POSTGRES_USER:-traya}" -d "$${POSTGRES_DB:-traya}" -c \

@@ -26,6 +26,8 @@ Rejected: a random split over cases (leaks near-duplicates into held-out).
 
 ## D5 Pin the benchmark version
 
+Replaced by D8.
+
 RCAEval is pinned to Zenodo record `14590730`, which is what the general record `14504480` resolves to, with MD5 checked on download.
 
 ## D6 Heavy runs happen on GitHub Actions
@@ -37,6 +39,12 @@ The full stack plus the OpenTelemetry Demo needs more memory and disk than the d
 Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. It is set through `testcontainers.version` in the root build, because Spring Boot's dependency management overrides the version a module asks for.
 
 Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
+
+## D8 Benchmark data from Hugging Face
+
+Replaces D5. Zenodo answers GitHub's runners with 403, so RCAEval now comes from the authors' Hugging Face copy, pinned to revision `8b6c06a7a15bcecdbf70b611a13b789c5925dc17`, checksummed and fetched per case. On 258 development cases its metrics, injection times and baseline ranks equal the originals. Its logs do not: times are rounded to seconds and some messages lost a character. That is accepted because nothing scored reads logs. Three held-out cases cannot be identified in this copy and count as missing.
+
+Rejected: getting round the block, and the authors' figshare copy, one 4.4 GB archive that every shard would have to stream whole.
 
 ## D9 The FluxLimit scenario uses public code and agent defaults
 

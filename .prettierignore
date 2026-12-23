@@ -5,3 +5,7 @@ infrastructure/
 .githooks/
 pnpm-lock.yaml
 contracts/pacts/
+eval/splits.json
+eval/tests/upstream_ranks.json
+eval/checksums.json
+docs/results/

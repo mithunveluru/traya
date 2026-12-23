@@ -1,0 +1,8571 @@
+{
+ "run": {
+  "split": "development",
+  "commit": "cbb4a43",
+  "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+  "batch_s": 5,
+  "workers": 2,
+  "speed": 10.0,
+  "shards": [
+   {
+    "name": "20261223141410",
+    "split": "development",
+    "shard": "1/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035442914,
+     "sim_start_ms": 1796998642914,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141359",
+    "split": "development",
+    "shard": "2/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035427047,
+     "sim_start_ms": 1796998627047,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141406",
+    "split": "development",
+    "shard": "11/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035419092,
+     "sim_start_ms": 1796998619092,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223151057",
+    "split": "development",
+    "shard": "12/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798038821270,
+     "sim_start_ms": 1797002021270,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141359",
+    "split": "development",
+    "shard": "13/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035424181,
+     "sim_start_ms": 1796998624181,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141354",
+    "split": "development",
+    "shard": "14/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035395403,
+     "sim_start_ms": 1796998595403,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141357",
+    "split": "development",
+    "shard": "15/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035422961,
+     "sim_start_ms": 1796998622961,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141356",
+    "split": "development",
+    "shard": "16/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035410947,
+     "sim_start_ms": 1796998610947,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141400",
+    "split": "development",
+    "shard": "3/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035446728,
+     "sim_start_ms": 1796998646728,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141356",
+    "split": "development",
+    "shard": "4/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035411243,
+     "sim_start_ms": 1796998611243,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141356",
+    "split": "development",
+    "shard": "5/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035406765,
+     "sim_start_ms": 1796998606765,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141359",
+    "split": "development",
+    "shard": "6/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035423206,
+     "sim_start_ms": 1796998623206,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141354",
+    "split": "development",
+    "shard": "7/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035395743,
+     "sim_start_ms": 1796998595743,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141359",
+    "split": "development",
+    "shard": "8/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035426068,
+     "sim_start_ms": 1796998626068,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141400",
+    "split": "development",
+    "shard": "9/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035445979,
+     "sim_start_ms": 1796998645979,
+     "speed": 10.0
+    }
+   },
+   {
+    "name": "20261223141357",
+    "split": "development",
+    "shard": "10/16",
+    "commit": "cbb4a43",
+    "dataset_version": "huggingface:datasets/phamquiluan/RCAEval@8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+    "workers": 2,
+    "batch_s": 5,
+    "clock": {
+     "real_start_ms": 1798035424069,
+     "sim_start_ms": 1796998624069,
+     "speed": 10.0
+    }
+   }
+  ]
+ },
+ "scoring_commit": "cbb4a43",
+ "engine_versions": [
+  "rca-1.0.0"
+ ],
+ "split": "development",
+ "partial": false,
+ "missing_cases": 0,
+ "invalid_cases": {
+  "RE2-TT/ts-order-service_cpu/2": [
+   "sending fell 192 s behind"
+  ],
+  "RE2-TT/ts-order-service_socket/3": [
+   "sending fell 994 s behind"
+  ],
+  "RE2-TT/ts-travel-service_cpu/1": [
+   "sending fell 526 s behind"
+  ],
+  "RE2-TT/ts-train-service_disk/2": [
+   "sending fell 46 s behind"
+  ],
+  "RE2-TT/ts-order-service_socket/1": [
+   "sending fell 219 s behind"
+  ],
+  "RE2-TT/ts-order-service_cpu/3": [
+   "sending fell 530 s behind",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-route-service_cpu/1": [
+   "sending fell 765 s behind",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-travel-service_cpu/2": [
+   "sending fell 548 s behind",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-order-service_disk/3": [
+   "stream-processor more than 30 s behind on metrics.events/3",
+   "stream-processor more than 30 s behind on metrics.events/1",
+   "stream-processor more than 30 s behind on metrics.events/2",
+   "stream-processor more than 30 s behind on metrics.events/5",
+   "stream-processor more than 30 s behind on metrics.events/4",
+   "stream-processor more than 30 s behind on metrics.events/0",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-route-service_mem/1": [
+   "sending fell 556 s behind",
+   "stream-processor more than 30 s behind on metrics.events/3",
+   "stream-processor more than 30 s behind on metrics.events/1",
+   "stream-processor more than 30 s behind on metrics.events/2",
+   "stream-processor more than 30 s behind on metrics.events/5",
+   "stream-processor more than 30 s behind on metrics.events/4",
+   "stream-processor more than 30 s behind on metrics.events/0",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-travel-service_socket/2": [
+   "sending fell 286 s behind",
+   "stream-processor more than 30 s behind on metrics.events/3",
+   "stream-processor more than 30 s behind on metrics.events/1",
+   "stream-processor more than 30 s behind on metrics.events/5",
+   "stream-processor more than 30 s behind on metrics.events/4",
+   "stream-processor more than 30 s behind on metrics.events/0",
+   "stream-processor more than 30 s behind on metrics.events/2",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE3-OB/emailservice_f5/3": [
+   "stream-processor more than 30 s behind on metrics.events/3",
+   "stream-processor more than 30 s behind on metrics.events/1",
+   "stream-processor more than 30 s behind on metrics.events/5",
+   "stream-processor more than 30 s behind on metrics.events/4",
+   "stream-processor more than 30 s behind on metrics.events/0",
+   "stream-processor more than 30 s behind on metrics.events/2",
+   "stream-processor more than 30 s behind on metrics.events"
+  ],
+  "RE2-TT/ts-order-service_loss/1": [
+   "sending fell 99 s behind"
+  ]
+ },
+ "dropped_rows": {
+  "total": {
+   "metrics": 0
+  },
+  "cases": {}
+ },
+ "pipeline": [
+  {
+   "drained": true,
+   "samples": {
+    "services": 1775,
+    "kafka": 121
+   },
+   "max_behind_s": 26.4,
+   "max_tick_s": 5.033624118,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1705,
+    "kafka": 115
+   },
+   "max_behind_s": 21.4,
+   "max_tick_s": 9.104140445,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1774,
+    "kafka": 120
+   },
+   "max_behind_s": 14.0,
+   "max_tick_s": 3.3944622,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1774,
+    "kafka": 120
+   },
+   "max_behind_s": 16.7,
+   "max_tick_s": 3.562628182,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1922,
+    "kafka": 130
+   },
+   "max_behind_s": 15.5,
+   "max_tick_s": 5.369003807,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1910,
+    "kafka": 130
+   },
+   "max_behind_s": 21.2,
+   "max_tick_s": 3.861677232,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1923,
+    "kafka": 130
+   },
+   "max_behind_s": 27.8,
+   "max_tick_s": 6.539154437,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1778,
+    "kafka": 120
+   },
+   "max_behind_s": 16.8,
+   "max_tick_s": 4.902272566,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1683,
+    "kafka": 114
+   },
+   "max_behind_s": 31.8,
+   "max_tick_s": 10.064718425,
+   "breaches": [
+    {
+     "from_ms": 1798036693918,
+     "to_ms": 1798036698048,
+     "reason": "stream-processor more than 30 s behind on metrics.events"
+    },
+    {
+     "from_ms": 1798036711918,
+     "to_ms": 1798036717085,
+     "reason": "stream-processor more than 30 s behind on metrics.events"
+    }
+   ],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1426,
+    "kafka": 97
+   },
+   "max_behind_s": 28.6,
+   "max_tick_s": 4.150018552,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1402,
+    "kafka": 96
+   },
+   "max_behind_s": 24.8,
+   "max_tick_s": 3.509386,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1579,
+    "kafka": 107
+   },
+   "max_behind_s": 26.4,
+   "max_tick_s": 4.05514557,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1604,
+    "kafka": 109
+   },
+   "max_behind_s": 23.8,
+   "max_tick_s": 4.587371845,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1539,
+    "kafka": 104
+   },
+   "max_behind_s": 29.7,
+   "max_tick_s": 7.247526753,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1568,
+    "kafka": 108
+   },
+   "max_behind_s": 277.9,
+   "max_tick_s": 9.255803821,
+   "breaches": [
+    {
+     "from_ms": 1798036620017,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/3"
+    },
+    {
+     "from_ms": 1798036620017,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/1"
+    },
+    {
+     "from_ms": 1798036632530,
+     "to_ms": 1798036684264,
+     "reason": "stream-processor more than 30 s behind on metrics.events/2"
+    },
+    {
+     "from_ms": 1798036632530,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/5"
+    },
+    {
+     "from_ms": 1798036632530,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/4"
+    },
+    {
+     "from_ms": 1798036632530,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/0"
+    },
+    {
+     "from_ms": 1798036684496,
+     "to_ms": 1798036769956,
+     "reason": "stream-processor more than 30 s behind on metrics.events/2"
+    },
+    {
+     "from_ms": 1798036770689,
+     "to_ms": 1798036797150,
+     "reason": "stream-processor more than 30 s behind on metrics.events/2"
+    },
+    {
+     "from_ms": 1798036604452,
+     "to_ms": 1798036822496,
+     "reason": "stream-processor more than 30 s behind on metrics.events"
+    }
+   ],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  },
+  {
+   "drained": true,
+   "samples": {
+    "services": 1774,
+    "kafka": 120
+   },
+   "max_behind_s": 14.4,
+   "max_tick_s": 4.978667103,
+   "breaches": [],
+   "reported": {
+    "traya_detection_failures_total": 0.0,
+    "traya_rca_analyses_skipped_total": 0.0,
+    "traya_gateway_signals_shed_total": 0.0,
+    "traya_correlation_degraded_total": 0
+   }
+  }
+ ],
+ "overall": {
+  "cases": 375,
+  "invalid": 13,
+  "valid_only": {
+   "detection": {
+    "value": 0.9945,
+    "hits": 360,
+    "n": 362,
+    "ci95": [
+     0.9801,
+     0.9985
+    ]
+   },
+   "first_analysis_delay": {
+    "limit_s": 60,
+    "detected": 360,
+    "never_analysed": 0,
+    "too_late": 0,
+    "median_s": 0.4,
+    "p90_s": 2.1,
+    "max_s": 33.2
+   },
+   "rca_end_to_end": {
+    "first_analysis": {
+     "service": {
+      "ac@1": {
+       "value": 0.3343,
+       "hits": 121,
+       "n": 362,
+       "ci95": [
+        0.2876,
+        0.3844
+       ]
+      },
+      "ac@3": {
+       "value": 0.3729,
+       "hits": 135,
+       "n": 362,
+       "ci95": [
+        0.3247,
+        0.4238
+       ]
+      },
+      "avg@5": {
+       "value": 0.3657,
+       "n": 362,
+       "ci95": [
+        0.3165,
+        0.4144
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.1195,
+       "hits": 38,
+       "n": 318,
+       "ci95": [
+        0.0883,
+        0.1598
+       ]
+      },
+      "ac@3": {
+       "value": 0.3082,
+       "hits": 98,
+       "n": 318,
+       "ci95": [
+        0.26,
+        0.361
+       ]
+      },
+      "avg@5": {
+       "value": 0.266,
+       "n": 318,
+       "ci95": [
+        0.2245,
+        0.3107
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 0.4,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.537,
+       "hits": 29,
+       "n": 54,
+       "ci95": [
+        0.4061,
+        0.6631
+       ]
+      },
+      "High": {
+       "value": 0.5148,
+       "hits": 87,
+       "n": 169,
+       "ci95": [
+        0.44,
+        0.589
+       ]
+      },
+      "Medium": {
+       "value": 0.1562,
+       "hits": 5,
+       "n": 32,
+       "ci95": [
+        0.0686,
+        0.3175
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 105,
+       "ci95": [
+        0.0,
+        0.0353
+       ]
+      }
+     }
+    },
+    "latest_within_120s": {
+     "service": {
+      "ac@1": {
+       "value": 0.3425,
+       "hits": 124,
+       "n": 362,
+       "ci95": [
+        0.2955,
+        0.3929
+       ]
+      },
+      "ac@3": {
+       "value": 0.3895,
+       "hits": 141,
+       "n": 362,
+       "ci95": [
+        0.3407,
+        0.4406
+       ]
+      },
+      "avg@5": {
+       "value": 0.3796,
+       "n": 362,
+       "ci95": [
+        0.3298,
+        0.4298
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.1101,
+       "hits": 35,
+       "n": 318,
+       "ci95": [
+        0.0802,
+        0.1492
+       ]
+      },
+      "ac@3": {
+       "value": 0.3145,
+       "hits": 100,
+       "n": 318,
+       "ci95": [
+        0.2659,
+        0.3675
+       ]
+      },
+      "avg@5": {
+       "value": 0.2679,
+       "n": 318,
+       "ci95": [
+        0.227,
+        0.3119
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 8.8,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.5556,
+       "hits": 30,
+       "n": 54,
+       "ci95": [
+        0.4238,
+        0.68
+       ]
+      },
+      "High": {
+       "value": 0.5,
+       "hits": 90,
+       "n": 180,
+       "ci95": [
+        0.4277,
+        0.5723
+       ]
+      },
+      "Medium": {
+       "value": 0.1429,
+       "hits": 4,
+       "n": 28,
+       "ci95": [
+        0.057,
+        0.3149
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 98,
+       "ci95": [
+        0.0,
+        0.0377
+       ]
+      }
+     }
+    },
+    "last_overall": {
+     "service": {
+      "ac@1": {
+       "value": 0.3204,
+       "hits": 116,
+       "n": 362,
+       "ci95": [
+        0.2745,
+        0.3702
+       ]
+      },
+      "ac@3": {
+       "value": 0.3564,
+       "hits": 129,
+       "n": 362,
+       "ci95": [
+        0.3088,
+        0.407
+       ]
+      },
+      "avg@5": {
+       "value": 0.3519,
+       "n": 362,
+       "ci95": [
+        0.3033,
+        0.4
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.1069,
+       "hits": 34,
+       "n": 318,
+       "ci95": [
+        0.0775,
+        0.1457
+       ]
+      },
+      "ac@3": {
+       "value": 0.2893,
+       "hits": 92,
+       "n": 318,
+       "ci95": [
+        0.2422,
+        0.3414
+       ]
+      },
+      "avg@5": {
+       "value": 0.2447,
+       "n": 318,
+       "ci95": [
+        0.2057,
+        0.2881
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 18.0,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.5106,
+       "hits": 24,
+       "n": 47,
+       "ci95": [
+        0.3724,
+        0.6472
+       ]
+      },
+      "High": {
+       "value": 0.4889,
+       "hits": 88,
+       "n": 180,
+       "ci95": [
+        0.4169,
+        0.5614
+       ]
+      },
+      "Medium": {
+       "value": 0.1481,
+       "hits": 4,
+       "n": 27,
+       "ci95": [
+        0.0592,
+        0.3248
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 106,
+       "ci95": [
+        0.0,
+        0.035
+       ]
+      }
+     }
+    }
+   },
+   "rca_given_fault_time": {
+    "service": {
+     "ac@1": {
+      "value": 0.1351,
+      "hits": 47,
+      "n": 348,
+      "ci95": [
+       0.1031,
+       0.175
+      ]
+     },
+     "ac@3": {
+      "value": 0.1494,
+      "hits": 52,
+      "n": 348,
+      "ci95": [
+       0.1158,
+       0.1907
+      ]
+     },
+     "avg@5": {
+      "value": 0.1466,
+      "n": 348,
+      "ci95": [
+       0.1103,
+       0.1868
+      ]
+     }
+    },
+    "indicator": {
+     "ac@1": {
+      "value": 0.0314,
+      "hits": 10,
+      "n": 318,
+      "ci95": [
+       0.0172,
+       0.0569
+      ]
+     },
+     "ac@3": {
+      "value": 0.0786,
+      "hits": 25,
+      "n": 318,
+      "ci95": [
+       0.0538,
+       0.1135
+      ]
+     },
+     "avg@5": {
+      "value": 0.0673,
+      "n": 318,
+      "ci95": [
+       0.0415,
+       0.0937
+      ]
+     }
+    },
+    "answers": {
+     "empty": 212,
+     "no_symptom": 14,
+     "ok": 136
+    },
+    "symptom_not_true_service": {
+     "ac@1": {
+      "value": 0.1199,
+      "hits": 41,
+      "n": 342,
+      "ci95": [
+       0.0896,
+       0.1586
+      ]
+     },
+     "ac@3": {
+      "value": 0.1345,
+      "hits": 46,
+      "n": 342,
+      "ci95": [
+       0.1024,
+       0.1748
+      ]
+     },
+     "avg@5": {
+      "value": 0.1316,
+      "n": 342,
+      "ci95": [
+       0.0965,
+       0.1678
+      ]
+     }
+    }
+   },
+   "chance_detection": {
+    "value": 0.8177,
+    "hits": 296,
+    "n": 362,
+    "ci95": [
+     0.7746,
+     0.854
+    ],
+    "detection_within_window": {
+     "value": 0.989,
+     "hits": 358,
+     "n": 362,
+     "ci95": [
+      0.9719,
+      0.9957
+     ]
+    },
+    "window_s": {
+     "min": 200,
+     "median": 560.0,
+     "max": 1940
+    },
+    "post_fault_window_s_median": 720.0
+   },
+   "missed_after_false_alarm": 2,
+   "false_alarms": {
+    "count": 3225,
+    "eligible_healthy_hours": 51.4278,
+    "per_hour": 62.7093
+   },
+   "time_to_detect_s": {
+    "n": 360,
+    "median": 135.0,
+    "p90": 172.7
+   }
+  },
+  "invalid_as_wrong": {
+   "detection": {
+    "value": 0.96,
+    "hits": 360,
+    "n": 375,
+    "ci95": [
+     0.9351,
+     0.9756
+    ]
+   },
+   "first_analysis_delay": {
+    "limit_s": 60,
+    "detected": 360,
+    "never_analysed": 0,
+    "too_late": 0,
+    "median_s": 0.4,
+    "p90_s": 2.1,
+    "max_s": 33.2
+   },
+   "rca_end_to_end": {
+    "first_analysis": {
+     "service": {
+      "ac@1": {
+       "value": 0.3227,
+       "hits": 121,
+       "n": 375,
+       "ci95": [
+        0.2774,
+        0.3716
+       ]
+      },
+      "ac@3": {
+       "value": 0.36,
+       "hits": 135,
+       "n": 375,
+       "ci95": [
+        0.3131,
+        0.4098
+       ]
+      },
+      "avg@5": {
+       "value": 0.3531,
+       "n": 375,
+       "ci95": [
+        0.3061,
+        0.4021
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.1152,
+       "hits": 38,
+       "n": 330,
+       "ci95": [
+        0.0851,
+        0.1541
+       ]
+      },
+      "ac@3": {
+       "value": 0.297,
+       "hits": 98,
+       "n": 330,
+       "ci95": [
+        0.2502,
+        0.3484
+       ]
+      },
+      "avg@5": {
+       "value": 0.2564,
+       "n": 330,
+       "ci95": [
+        0.2145,
+        0.2994
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 0.4,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.537,
+       "hits": 29,
+       "n": 54,
+       "ci95": [
+        0.4061,
+        0.6631
+       ]
+      },
+      "High": {
+       "value": 0.5148,
+       "hits": 87,
+       "n": 169,
+       "ci95": [
+        0.44,
+        0.589
+       ]
+      },
+      "Medium": {
+       "value": 0.1562,
+       "hits": 5,
+       "n": 32,
+       "ci95": [
+        0.0686,
+        0.3175
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 105,
+       "ci95": [
+        0.0,
+        0.0353
+       ]
+      }
+     }
+    },
+    "latest_within_120s": {
+     "service": {
+      "ac@1": {
+       "value": 0.3307,
+       "hits": 124,
+       "n": 375,
+       "ci95": [
+        0.285,
+        0.3798
+       ]
+      },
+      "ac@3": {
+       "value": 0.376,
+       "hits": 141,
+       "n": 375,
+       "ci95": [
+        0.3285,
+        0.426
+       ]
+      },
+      "avg@5": {
+       "value": 0.3664,
+       "n": 375,
+       "ci95": [
+        0.3195,
+        0.4139
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.1061,
+       "hits": 35,
+       "n": 330,
+       "ci95": [
+        0.0773,
+        0.1439
+       ]
+      },
+      "ac@3": {
+       "value": 0.303,
+       "hits": 100,
+       "n": 330,
+       "ci95": [
+        0.2559,
+        0.3546
+       ]
+      },
+      "avg@5": {
+       "value": 0.2582,
+       "n": 330,
+       "ci95": [
+        0.2152,
+        0.3024
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 8.8,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.5556,
+       "hits": 30,
+       "n": 54,
+       "ci95": [
+        0.4238,
+        0.68
+       ]
+      },
+      "High": {
+       "value": 0.5,
+       "hits": 90,
+       "n": 180,
+       "ci95": [
+        0.4277,
+        0.5723
+       ]
+      },
+      "Medium": {
+       "value": 0.1429,
+       "hits": 4,
+       "n": 28,
+       "ci95": [
+        0.057,
+        0.3149
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 98,
+       "ci95": [
+        0.0,
+        0.0377
+       ]
+      }
+     }
+    },
+    "last_overall": {
+     "service": {
+      "ac@1": {
+       "value": 0.3093,
+       "hits": 116,
+       "n": 375,
+       "ci95": [
+        0.2647,
+        0.3579
+       ]
+      },
+      "ac@3": {
+       "value": 0.344,
+       "hits": 129,
+       "n": 375,
+       "ci95": [
+        0.2977,
+        0.3934
+       ]
+      },
+      "avg@5": {
+       "value": 0.3397,
+       "n": 375,
+       "ci95": [
+        0.2928,
+        0.3877
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.103,
+       "hits": 34,
+       "n": 330,
+       "ci95": [
+        0.0747,
+        0.1405
+       ]
+      },
+      "ac@3": {
+       "value": 0.2788,
+       "hits": 92,
+       "n": 330,
+       "ci95": [
+        0.2332,
+        0.3295
+       ]
+      },
+      "avg@5": {
+       "value": 0.2358,
+       "n": 330,
+       "ci95": [
+        0.1939,
+        0.2782
+       ]
+      }
+     },
+     "analysed": 360,
+     "median_age_s": 18.0,
+     "confidence_labels": {
+      "Competing": {
+       "value": 0.5106,
+       "hits": 24,
+       "n": 47,
+       "ci95": [
+        0.3724,
+        0.6472
+       ]
+      },
+      "High": {
+       "value": 0.4889,
+       "hits": 88,
+       "n": 180,
+       "ci95": [
+        0.4169,
+        0.5614
+       ]
+      },
+      "Medium": {
+       "value": 0.1481,
+       "hits": 4,
+       "n": 27,
+       "ci95": [
+        0.0592,
+        0.3248
+       ]
+      },
+      "None": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 106,
+       "ci95": [
+        0.0,
+        0.035
+       ]
+      }
+     }
+    }
+   },
+   "rca_given_fault_time": {
+    "service": {
+     "ac@1": {
+      "value": 0.1302,
+      "hits": 47,
+      "n": 361,
+      "ci95": [
+       0.0993,
+       0.1688
+      ]
+     },
+     "ac@3": {
+      "value": 0.144,
+      "hits": 52,
+      "n": 361,
+      "ci95": [
+       0.1116,
+       0.184
+      ]
+     },
+     "avg@5": {
+      "value": 0.1413,
+      "n": 361,
+      "ci95": [
+       0.1075,
+       0.179
+      ]
+     }
+    },
+    "indicator": {
+     "ac@1": {
+      "value": 0.0303,
+      "hits": 10,
+      "n": 330,
+      "ci95": [
+       0.0165,
+       0.0549
+      ]
+     },
+     "ac@3": {
+      "value": 0.0758,
+      "hits": 25,
+      "n": 330,
+      "ci95": [
+       0.0518,
+       0.1094
+      ]
+     },
+     "avg@5": {
+      "value": 0.0648,
+      "n": 330,
+      "ci95": [
+       0.0412,
+       0.0897
+      ]
+     }
+    },
+    "answers": {
+     "empty": 212,
+     "invalid": 13,
+     "no_symptom": 14,
+     "ok": 136
+    },
+    "symptom_not_true_service": {
+     "ac@1": {
+      "value": 0.1155,
+      "hits": 41,
+      "n": 355,
+      "ci95": [
+       0.0863,
+       0.1529
+      ]
+     },
+     "ac@3": {
+      "value": 0.1296,
+      "hits": 46,
+      "n": 355,
+      "ci95": [
+       0.0986,
+       0.1685
+      ]
+     },
+     "avg@5": {
+      "value": 0.1268,
+      "n": 355,
+      "ci95": [
+       0.0946,
+       0.1623
+      ]
+     }
+    }
+   }
+  }
+ },
+ "datasets": {
+  "RE1-OB": {
+   "cases": 65,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.5,
+     "max_s": 0.8
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1877,
+        "n": 65,
+        "ci95": [
+         0.1046,
+         0.2831
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4242,
+        "hits": 14,
+        "n": 33,
+        "ci95": [
+         0.2724,
+         0.5919
+        ]
+       },
+       "Medium": {
+        "value": 0.1667,
+        "hits": 1,
+        "n": 6,
+        "ci95": [
+         0.0301,
+         0.5635
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 26,
+        "ci95": [
+         0.0,
+         0.1287
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1846,
+        "n": 65,
+        "ci95": [
+         0.1015,
+         0.28
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4118,
+        "hits": 14,
+        "n": 34,
+        "ci95": [
+         0.2637,
+         0.5778
+        ]
+       },
+       "Medium": {
+        "value": 0.1667,
+        "hits": 1,
+        "n": 6,
+        "ci95": [
+         0.0301,
+         0.5635
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 25,
+        "ci95": [
+         0.0,
+         0.1332
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1846,
+        "n": 65,
+        "ci95": [
+         0.1015,
+         0.28
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4118,
+        "hits": 14,
+        "n": 34,
+        "ci95": [
+         0.2637,
+         0.5778
+        ]
+       },
+       "Medium": {
+        "value": 0.1429,
+        "hits": 1,
+        "n": 7,
+        "ci95": [
+         0.0257,
+         0.5131
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 24,
+        "ci95": [
+         0.0,
+         0.138
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 46,
+      "ok": 19
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 0.7077,
+     "hits": 46,
+     "n": 65,
+     "ci95": [
+      0.588,
+      0.8042
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 65,
+      "n": 65,
+      "ci95": [
+       0.9442,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 200,
+      "median": 200.0,
+      "max": 1940
+     },
+     "post_fault_window_s_median": 360.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 828,
+     "eligible_healthy_hours": 15.6944,
+     "per_hour": 52.7575
+    },
+    "time_to_detect_s": {
+     "n": 65,
+     "median": 127.0,
+     "p90": 146.4
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.5,
+     "max_s": 0.8
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1877,
+        "n": 65,
+        "ci95": [
+         0.1046,
+         0.2831
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4242,
+        "hits": 14,
+        "n": 33,
+        "ci95": [
+         0.2724,
+         0.5919
+        ]
+       },
+       "Medium": {
+        "value": 0.1667,
+        "hits": 1,
+        "n": 6,
+        "ci95": [
+         0.0301,
+         0.5635
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 26,
+        "ci95": [
+         0.0,
+         0.1287
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1846,
+        "n": 65,
+        "ci95": [
+         0.1015,
+         0.28
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4118,
+        "hits": 14,
+        "n": 34,
+        "ci95": [
+         0.2637,
+         0.5778
+        ]
+       },
+       "Medium": {
+        "value": 0.1667,
+        "hits": 1,
+        "n": 6,
+        "ci95": [
+         0.0301,
+         0.5635
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 25,
+        "ci95": [
+         0.0,
+         0.1332
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "ac@3": {
+        "value": 0.2308,
+        "hits": 15,
+        "n": 65,
+        "ci95": [
+         0.1451,
+         0.3464
+        ]
+       },
+       "avg@5": {
+        "value": 0.2308,
+        "n": 65,
+        "ci95": [
+         0.1385,
+         0.3385
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1077,
+        "hits": 7,
+        "n": 65,
+        "ci95": [
+         0.0532,
+         0.206
+        ]
+       },
+       "ac@3": {
+        "value": 0.2154,
+        "hits": 14,
+        "n": 65,
+        "ci95": [
+         0.1329,
+         0.3297
+        ]
+       },
+       "avg@5": {
+        "value": 0.1846,
+        "n": 65,
+        "ci95": [
+         0.1015,
+         0.28
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.4118,
+        "hits": 14,
+        "n": 34,
+        "ci95": [
+         0.2637,
+         0.5778
+        ]
+       },
+       "Medium": {
+        "value": 0.1429,
+        "hits": 1,
+        "n": 7,
+        "ci95": [
+         0.0257,
+         0.5131
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 24,
+        "ci95": [
+         0.0,
+         0.138
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 46,
+      "ok": 19
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE1-SS": {
+   "cases": 65,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.2,
+     "p90_s": 0.6,
+     "max_s": 1.5
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.2,
+        "hits": 13,
+        "n": 65,
+        "ci95": [
+         0.1208,
+         0.3127
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3785,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.4831
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 13,
+        "ci95": [
+         0.0,
+         0.2281
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1846,
+        "hits": 12,
+        "n": 65,
+        "ci95": [
+         0.1089,
+         0.2955
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3754,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.48
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 17.1,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 12,
+        "ci95": [
+         0.0,
+         0.2425
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1846,
+        "hits": 12,
+        "n": 65,
+        "ci95": [
+         0.1089,
+         0.2955
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3754,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.48
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 17.8,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 12,
+        "ci95": [
+         0.0,
+         0.2425
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 45,
+      "ok": 20
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 0.5538,
+     "hits": 36,
+     "n": 65,
+     "ci95": [
+      0.4334,
+      0.6683
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 65,
+      "n": 65,
+      "ci95": [
+       0.9442,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 200,
+      "median": 200.0,
+      "max": 200
+     },
+     "post_fault_window_s_median": 360.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 118,
+     "eligible_healthy_hours": 3.6111,
+     "per_hour": 32.6769
+    },
+    "time_to_detect_s": {
+     "n": 65,
+     "median": 129.7,
+     "p90": 145.7
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.2,
+     "p90_s": 0.6,
+     "max_s": 1.5
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.2,
+        "hits": 13,
+        "n": 65,
+        "ci95": [
+         0.1208,
+         0.3127
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3785,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.4831
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 13,
+        "ci95": [
+         0.0,
+         0.2281
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1846,
+        "hits": 12,
+        "n": 65,
+        "ci95": [
+         0.1089,
+         0.2955
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3754,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.48
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 17.1,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 12,
+        "ci95": [
+         0.0,
+         0.2425
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.4462,
+        "n": 65,
+        "ci95": [
+         0.3231,
+         0.5692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1846,
+        "hits": 12,
+        "n": 65,
+        "ci95": [
+         0.1089,
+         0.2955
+        ]
+       },
+       "ac@3": {
+        "value": 0.4462,
+        "hits": 29,
+        "n": 65,
+        "ci95": [
+         0.3317,
+         0.5666
+        ]
+       },
+       "avg@5": {
+        "value": 0.3754,
+        "n": 65,
+        "ci95": [
+         0.2738,
+         0.48
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 17.8,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6042,
+        "hits": 29,
+        "n": 48,
+        "ci95": [
+         0.4631,
+         0.7298
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 12,
+        "ci95": [
+         0.0,
+         0.2425
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 45,
+      "ok": 20
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE1-TT": {
+   "cases": 65,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.8,
+     "max_s": 10.3
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.24,
+        "hits": 6,
+        "n": 25,
+        "ci95": [
+         0.115,
+         0.4343
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 35,
+        "ci95": [
+         0.0,
+         0.0989
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.2069,
+        "hits": 6,
+        "n": 29,
+        "ci95": [
+         0.0985,
+         0.3839
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 33,
+        "ci95": [
+         0.0,
+         0.1043
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.2069,
+        "hits": 6,
+        "n": 29,
+        "ci95": [
+         0.0985,
+         0.3839
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 33,
+        "ci95": [
+         0.0,
+         0.1043
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 57,
+      "ok": 8
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 65,
+      "n": 65,
+      "ci95": [
+       0.9442,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 200,
+      "median": 320.0,
+      "max": 320
+     },
+     "post_fault_window_s_median": 480.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 866,
+     "eligible_healthy_hours": 5.4444,
+     "per_hour": 159.0612
+    },
+    "time_to_detect_s": {
+     "n": 65,
+     "median": 121.2,
+     "p90": 142.2
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 65,
+     "n": 65,
+     "ci95": [
+      0.9442,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 65,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.8,
+     "max_s": 10.3
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.24,
+        "hits": 6,
+        "n": 25,
+        "ci95": [
+         0.115,
+         0.4343
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 35,
+        "ci95": [
+         0.0,
+         0.0989
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.2069,
+        "hits": 6,
+        "n": 29,
+        "ci95": [
+         0.0985,
+         0.3839
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 33,
+        "ci95": [
+         0.0,
+         0.1043
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0923,
+        "n": 65,
+        "ci95": [
+         0.0308,
+         0.1692
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0462,
+        "hits": 3,
+        "n": 65,
+        "ci95": [
+         0.0158,
+         0.1271
+        ]
+       },
+       "ac@3": {
+        "value": 0.0923,
+        "hits": 6,
+        "n": 65,
+        "ci95": [
+         0.043,
+         0.1871
+        ]
+       },
+       "avg@5": {
+        "value": 0.0769,
+        "n": 65,
+        "ci95": [
+         0.0246,
+         0.1415
+        ]
+       }
+      },
+      "analysed": 65,
+      "median_age_s": 0.5,
+      "confidence_labels": {
+       "High": {
+        "value": 0.2069,
+        "hits": 6,
+        "n": 29,
+        "ci95": [
+         0.0985,
+         0.3839
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 33,
+        "ci95": [
+         0.0,
+         0.1043
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 57,
+      "ok": 8
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0558
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 65,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE2-OB": {
+   "cases": 45,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 0.9778,
+     "hits": 44,
+     "n": 45,
+     "ci95": [
+      0.8843,
+      0.9961
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 44,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 1.0,
+     "p90_s": 4.3,
+     "max_s": 10.9
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.5778,
+        "hits": 26,
+        "n": 45,
+        "ci95": [
+         0.433,
+         0.7103
+        ]
+       },
+       "ac@3": {
+        "value": 0.7778,
+        "hits": 35,
+        "n": 45,
+        "ci95": [
+         0.6373,
+         0.8746
+        ]
+       },
+       "avg@5": {
+        "value": 0.7422,
+        "n": 45,
+        "ci95": [
+         0.6222,
+         0.8578
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.2222,
+        "hits": 10,
+        "n": 45,
+        "ci95": [
+         0.1254,
+         0.3627
+        ]
+       },
+       "ac@3": {
+        "value": 0.6222,
+        "hits": 28,
+        "n": 45,
+        "ci95": [
+         0.4763,
+         0.7489
+        ]
+       },
+       "avg@5": {
+        "value": 0.5556,
+        "n": 45,
+        "ci95": [
+         0.4311,
+         0.6711
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 1.0,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.625,
+        "hits": 20,
+        "n": 32,
+        "ci95": [
+         0.4525,
+         0.7707
+        ]
+       },
+       "High": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.5556,
+        "hits": 25,
+        "n": 45,
+        "ci95": [
+         0.4118,
+         0.6906
+        ]
+       },
+       "ac@3": {
+        "value": 0.8222,
+        "hits": 37,
+        "n": 45,
+        "ci95": [
+         0.6867,
+         0.9071
+        ]
+       },
+       "avg@5": {
+        "value": 0.7644,
+        "n": 45,
+        "ci95": [
+         0.6489,
+         0.8667
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1556,
+        "hits": 7,
+        "n": 45,
+        "ci95": [
+         0.0775,
+         0.2878
+        ]
+       },
+       "ac@3": {
+        "value": 0.6444,
+        "hits": 29,
+        "n": 45,
+        "ci95": [
+         0.4984,
+         0.7678
+        ]
+       },
+       "avg@5": {
+        "value": 0.5333,
+        "n": 45,
+        "ci95": [
+         0.4177,
+         0.64
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 42.6,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5806,
+        "hits": 18,
+        "n": 31,
+        "ci95": [
+         0.4077,
+         0.7358
+        ]
+       },
+       "High": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4889,
+        "hits": 22,
+        "n": 45,
+        "ci95": [
+         0.3496,
+         0.63
+        ]
+       },
+       "ac@3": {
+        "value": 0.6889,
+        "hits": 31,
+        "n": 45,
+        "ci95": [
+         0.5434,
+         0.8047
+        ]
+       },
+       "avg@5": {
+        "value": 0.6667,
+        "n": 45,
+        "ci95": [
+         0.5378,
+         0.7911
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1556,
+        "hits": 7,
+        "n": 45,
+        "ci95": [
+         0.0775,
+         0.2878
+        ]
+       },
+       "ac@3": {
+        "value": 0.5556,
+        "hits": 25,
+        "n": 45,
+        "ci95": [
+         0.4118,
+         0.6906
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3422,
+         0.5911
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 95.8,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5862,
+        "hits": 17,
+        "n": 29,
+        "ci95": [
+         0.4074,
+         0.7449
+        ]
+       },
+       "High": {
+        "value": 0.3333,
+        "hits": 2,
+        "n": 6,
+        "ci95": [
+         0.0968,
+         0.7
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.7556,
+       "hits": 34,
+       "n": 45,
+       "ci95": [
+        0.6133,
+        0.8576
+       ]
+      },
+      "ac@3": {
+       "value": 0.8667,
+       "hits": 39,
+       "n": 45,
+       "ci95": [
+        0.7382,
+        0.9374
+       ]
+      },
+      "avg@5": {
+       "value": 0.8444,
+       "n": 45,
+       "ci95": [
+        0.7378,
+        0.9378
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.2222,
+       "hits": 10,
+       "n": 45,
+       "ci95": [
+        0.1254,
+        0.3627
+       ]
+      },
+      "ac@3": {
+       "value": 0.5556,
+       "hits": 25,
+       "n": 45,
+       "ci95": [
+        0.4118,
+        0.6906
+       ]
+      },
+      "avg@5": {
+       "value": 0.4756,
+       "n": 45,
+       "ci95": [
+        0.3422,
+        0.6044
+       ]
+      }
+     },
+     "answers": {
+      "empty": 2,
+      "ok": 43
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.7556,
+       "hits": 34,
+       "n": 45,
+       "ci95": [
+        0.6133,
+        0.8576
+       ]
+      },
+      "ac@3": {
+       "value": 0.8667,
+       "hits": 39,
+       "n": 45,
+       "ci95": [
+        0.7382,
+        0.9374
+       ]
+      },
+      "avg@5": {
+       "value": 0.8444,
+       "n": 45,
+       "ci95": [
+        0.7378,
+        0.9378
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 0.6,
+     "hits": 27,
+     "n": 45,
+     "ci95": [
+      0.4545,
+      0.7298
+     ],
+     "detection_within_window": {
+      "value": 0.9333,
+      "hits": 42,
+      "n": 45,
+      "ci95": [
+       0.8214,
+       0.9771
+      ]
+     },
+     "window_s": {
+      "min": 560,
+      "median": 560.0,
+      "max": 560
+     },
+     "post_fault_window_s_median": 720.0
+    },
+    "missed_after_false_alarm": 1,
+    "false_alarms": {
+     "count": 68,
+     "eligible_healthy_hours": 7.0,
+     "per_hour": 9.7143
+    },
+    "time_to_detect_s": {
+     "n": 44,
+     "median": 151.3,
+     "p90": 174.2
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 0.9778,
+     "hits": 44,
+     "n": 45,
+     "ci95": [
+      0.8843,
+      0.9961
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 44,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 1.0,
+     "p90_s": 4.3,
+     "max_s": 10.9
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.5778,
+        "hits": 26,
+        "n": 45,
+        "ci95": [
+         0.433,
+         0.7103
+        ]
+       },
+       "ac@3": {
+        "value": 0.7778,
+        "hits": 35,
+        "n": 45,
+        "ci95": [
+         0.6373,
+         0.8746
+        ]
+       },
+       "avg@5": {
+        "value": 0.7422,
+        "n": 45,
+        "ci95": [
+         0.6222,
+         0.8578
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.2222,
+        "hits": 10,
+        "n": 45,
+        "ci95": [
+         0.1254,
+         0.3627
+        ]
+       },
+       "ac@3": {
+        "value": 0.6222,
+        "hits": 28,
+        "n": 45,
+        "ci95": [
+         0.4763,
+         0.7489
+        ]
+       },
+       "avg@5": {
+        "value": 0.5556,
+        "n": 45,
+        "ci95": [
+         0.4311,
+         0.6711
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 1.0,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.625,
+        "hits": 20,
+        "n": 32,
+        "ci95": [
+         0.4525,
+         0.7707
+        ]
+       },
+       "High": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.5556,
+        "hits": 25,
+        "n": 45,
+        "ci95": [
+         0.4118,
+         0.6906
+        ]
+       },
+       "ac@3": {
+        "value": 0.8222,
+        "hits": 37,
+        "n": 45,
+        "ci95": [
+         0.6867,
+         0.9071
+        ]
+       },
+       "avg@5": {
+        "value": 0.7644,
+        "n": 45,
+        "ci95": [
+         0.6489,
+         0.8667
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1556,
+        "hits": 7,
+        "n": 45,
+        "ci95": [
+         0.0775,
+         0.2878
+        ]
+       },
+       "ac@3": {
+        "value": 0.6444,
+        "hits": 29,
+        "n": 45,
+        "ci95": [
+         0.4984,
+         0.7678
+        ]
+       },
+       "avg@5": {
+        "value": 0.5333,
+        "n": 45,
+        "ci95": [
+         0.4177,
+         0.64
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 42.6,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5806,
+        "hits": 18,
+        "n": 31,
+        "ci95": [
+         0.4077,
+         0.7358
+        ]
+       },
+       "High": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4889,
+        "hits": 22,
+        "n": 45,
+        "ci95": [
+         0.3496,
+         0.63
+        ]
+       },
+       "ac@3": {
+        "value": 0.6889,
+        "hits": 31,
+        "n": 45,
+        "ci95": [
+         0.5434,
+         0.8047
+        ]
+       },
+       "avg@5": {
+        "value": 0.6667,
+        "n": 45,
+        "ci95": [
+         0.5378,
+         0.7911
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.1556,
+        "hits": 7,
+        "n": 45,
+        "ci95": [
+         0.0775,
+         0.2878
+        ]
+       },
+       "ac@3": {
+        "value": 0.5556,
+        "hits": 25,
+        "n": 45,
+        "ci95": [
+         0.4118,
+         0.6906
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3422,
+         0.5911
+        ]
+       }
+      },
+      "analysed": 44,
+      "median_age_s": 95.8,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5862,
+        "hits": 17,
+        "n": 29,
+        "ci95": [
+         0.4074,
+         0.7449
+        ]
+       },
+       "High": {
+        "value": 0.3333,
+        "hits": 2,
+        "n": 6,
+        "ci95": [
+         0.0968,
+         0.7
+        ]
+       },
+       "Medium": {
+        "value": 0.75,
+        "hits": 3,
+        "n": 4,
+        "ci95": [
+         0.3006,
+         0.9544
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.7556,
+       "hits": 34,
+       "n": 45,
+       "ci95": [
+        0.6133,
+        0.8576
+       ]
+      },
+      "ac@3": {
+       "value": 0.8667,
+       "hits": 39,
+       "n": 45,
+       "ci95": [
+        0.7382,
+        0.9374
+       ]
+      },
+      "avg@5": {
+       "value": 0.8444,
+       "n": 45,
+       "ci95": [
+        0.7378,
+        0.9378
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.2222,
+       "hits": 10,
+       "n": 45,
+       "ci95": [
+        0.1254,
+        0.3627
+       ]
+      },
+      "ac@3": {
+       "value": 0.5556,
+       "hits": 25,
+       "n": 45,
+       "ci95": [
+        0.4118,
+        0.6906
+       ]
+      },
+      "avg@5": {
+       "value": 0.4756,
+       "n": 45,
+       "ci95": [
+        0.3422,
+        0.6044
+       ]
+      }
+     },
+     "answers": {
+      "empty": 2,
+      "ok": 43
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.7556,
+       "hits": 34,
+       "n": 45,
+       "ci95": [
+        0.6133,
+        0.8576
+       ]
+      },
+      "ac@3": {
+       "value": 0.8667,
+       "hits": 39,
+       "n": 45,
+       "ci95": [
+        0.7382,
+        0.9374
+       ]
+      },
+      "avg@5": {
+       "value": 0.8444,
+       "n": 45,
+       "ci95": [
+        0.7378,
+        0.9378
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE2-SS": {
+   "cases": 45,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 45,
+     "n": 45,
+     "ci95": [
+      0.9213,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 45,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.9,
+     "max_s": 1.0
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "ac@3": {
+        "value": 0.3778,
+        "hits": 17,
+        "n": 45,
+        "ci95": [
+         0.2511,
+         0.5237
+        ]
+       },
+       "avg@5": {
+        "value": 0.3067,
+        "n": 45,
+        "ci95": [
+         0.1867,
+         0.4311
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6562,
+        "hits": 21,
+        "n": 32,
+        "ci95": [
+         0.4831,
+         0.7959
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 11,
+        "ci95": [
+         0.0,
+         0.2588
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0667,
+        "hits": 3,
+        "n": 45,
+        "ci95": [
+         0.0229,
+         0.1786
+        ]
+       },
+       "ac@3": {
+        "value": 0.3333,
+        "hits": 15,
+        "n": 45,
+        "ci95": [
+         0.2136,
+         0.4793
+        ]
+       },
+       "avg@5": {
+        "value": 0.28,
+        "n": 45,
+        "ci95": [
+         0.1733,
+         0.3957
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 24.0,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6,
+        "hits": 21,
+        "n": 35,
+        "ci95": [
+         0.4357,
+         0.7445
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "ac@3": {
+        "value": 0.3556,
+        "hits": 16,
+        "n": 45,
+        "ci95": [
+         0.2322,
+         0.5016
+        ]
+       },
+       "avg@5": {
+        "value": 0.2933,
+        "n": 45,
+        "ci95": [
+         0.1778,
+         0.4133
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 25.9,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6,
+        "hits": 21,
+        "n": 35,
+        "ci95": [
+         0.4357,
+         0.7445
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 10,
+        "ci95": [
+         0.0,
+         0.2775
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 23,
+      "ok": 22
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 45,
+     "n": 45,
+     "ci95": [
+      0.9213,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 45,
+      "n": 45,
+      "ci95": [
+       0.9213,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 560,
+      "median": 560.0,
+      "max": 560
+     },
+     "post_fault_window_s_median": 720.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 299,
+     "eligible_healthy_hours": 7.0,
+     "per_hour": 42.7143
+    },
+    "time_to_detect_s": {
+     "n": 45,
+     "median": 143.3,
+     "p90": 163.9
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 45,
+     "n": 45,
+     "ci95": [
+      0.9213,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 45,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.3,
+     "p90_s": 0.9,
+     "max_s": 1.0
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "ac@3": {
+        "value": 0.3778,
+        "hits": 17,
+        "n": 45,
+        "ci95": [
+         0.2511,
+         0.5237
+        ]
+       },
+       "avg@5": {
+        "value": 0.3067,
+        "n": 45,
+        "ci95": [
+         0.1867,
+         0.4311
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 0.3,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6562,
+        "hits": 21,
+        "n": 32,
+        "ci95": [
+         0.4831,
+         0.7959
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 11,
+        "ci95": [
+         0.0,
+         0.2588
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0667,
+        "hits": 3,
+        "n": 45,
+        "ci95": [
+         0.0229,
+         0.1786
+        ]
+       },
+       "ac@3": {
+        "value": 0.3333,
+        "hits": 15,
+        "n": 45,
+        "ci95": [
+         0.2136,
+         0.4793
+        ]
+       },
+       "avg@5": {
+        "value": 0.28,
+        "n": 45,
+        "ci95": [
+         0.1733,
+         0.3957
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 24.0,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6,
+        "hits": 21,
+        "n": 35,
+        "ci95": [
+         0.4357,
+         0.7445
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "ac@3": {
+        "value": 0.4667,
+        "hits": 21,
+        "n": 45,
+        "ci95": [
+         0.3294,
+         0.6092
+        ]
+       },
+       "avg@5": {
+        "value": 0.4667,
+        "n": 45,
+        "ci95": [
+         0.3111,
+         0.6222
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "ac@3": {
+        "value": 0.3556,
+        "hits": 16,
+        "n": 45,
+        "ci95": [
+         0.2322,
+         0.5016
+        ]
+       },
+       "avg@5": {
+        "value": 0.2933,
+        "n": 45,
+        "ci95": [
+         0.1778,
+         0.4133
+        ]
+       }
+      },
+      "analysed": 45,
+      "median_age_s": 25.9,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6,
+        "hits": 21,
+        "n": 35,
+        "ci95": [
+         0.4357,
+         0.7445
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 10,
+        "ci95": [
+         0.0,
+         0.2775
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 23,
+      "ok": 22
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE2-TT": {
+   "cases": 45,
+   "invalid": 12,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 33,
+     "n": 33,
+     "ci95": [
+      0.8957,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 33,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 1.5,
+     "p90_s": 5.7,
+     "max_s": 29.2
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.1818,
+        "hits": 6,
+        "n": 33,
+        "ci95": [
+         0.0861,
+         0.3439
+        ]
+       },
+       "ac@3": {
+        "value": 0.2424,
+        "hits": 8,
+        "n": 33,
+        "ci95": [
+         0.1283,
+         0.4102
+        ]
+       },
+       "avg@5": {
+        "value": 0.2303,
+        "n": 33,
+        "ci95": [
+         0.0909,
+         0.3697
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0303,
+        "hits": 1,
+        "n": 33,
+        "ci95": [
+         0.0054,
+         0.1532
+        ]
+       },
+       "ac@3": {
+        "value": 0.1212,
+        "hits": 4,
+        "n": 33,
+        "ci95": [
+         0.0482,
+         0.2733
+        ]
+       },
+       "avg@5": {
+        "value": 0.1212,
+        "n": 33,
+        "ci95": [
+         0.0424,
+         0.2121
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 1.5,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.4615,
+        "hits": 6,
+        "n": 13,
+        "ci95": [
+         0.2321,
+         0.7086
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2727,
+        "hits": 9,
+        "n": 33,
+        "ci95": [
+         0.1507,
+         0.4422
+        ]
+       },
+       "ac@3": {
+        "value": 0.3333,
+        "hits": 11,
+        "n": 33,
+        "ci95": [
+         0.1975,
+         0.5039
+        ]
+       },
+       "avg@5": {
+        "value": 0.3212,
+        "n": 33,
+        "ci95": [
+         0.1697,
+         0.4788
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0909,
+        "hits": 3,
+        "n": 33,
+        "ci95": [
+         0.0314,
+         0.2357
+        ]
+       },
+       "ac@3": {
+        "value": 0.2121,
+        "hits": 7,
+        "n": 33,
+        "ci95": [
+         0.1068,
+         0.3775
+        ]
+       },
+       "avg@5": {
+        "value": 0.2182,
+        "n": 33,
+        "ci95": [
+         0.103,
+         0.3455
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 3.9,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.6923,
+        "hits": 9,
+        "n": 13,
+        "ci95": [
+         0.4237,
+         0.8732
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.1212,
+        "hits": 4,
+        "n": 33,
+        "ci95": [
+         0.0482,
+         0.2733
+        ]
+       },
+       "ac@3": {
+        "value": 0.1515,
+        "hits": 5,
+        "n": 33,
+        "ci95": [
+         0.0665,
+         0.3092
+        ]
+       },
+       "avg@5": {
+        "value": 0.1576,
+        "n": 33,
+        "ci95": [
+         0.0545,
+         0.2848
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0303,
+        "hits": 1,
+        "n": 33,
+        "ci95": [
+         0.0054,
+         0.1532
+        ]
+       },
+       "ac@3": {
+        "value": 0.0606,
+        "hits": 2,
+        "n": 33,
+        "ci95": [
+         0.0168,
+         0.1961
+        ]
+       },
+       "avg@5": {
+        "value": 0.0667,
+        "n": 33,
+        "ci95": [
+         0.0,
+         0.1576
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 28.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 14,
+        "ci95": [
+         0.0,
+         0.2153
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 32,
+      "ok": 1
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.1043
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 33,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 33,
+     "n": 33,
+     "ci95": [
+      0.8957,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 33,
+      "n": 33,
+      "ci95": [
+       0.8957,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 560,
+      "median": 560.0,
+      "max": 560
+     },
+     "post_fault_window_s_median": 720.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 585,
+     "eligible_healthy_hours": 5.1333,
+     "per_hour": 113.961
+    },
+    "time_to_detect_s": {
+     "n": 33,
+     "median": 149.3,
+     "p90": 210.9
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 0.7333,
+     "hits": 33,
+     "n": 45,
+     "ci95": [
+      0.5896,
+      0.8404
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 33,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 1.5,
+     "p90_s": 5.7,
+     "max_s": 29.2
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.1333,
+        "hits": 6,
+        "n": 45,
+        "ci95": [
+         0.0626,
+         0.2618
+        ]
+       },
+       "ac@3": {
+        "value": 0.1778,
+        "hits": 8,
+        "n": 45,
+        "ci95": [
+         0.0929,
+         0.3133
+        ]
+       },
+       "avg@5": {
+        "value": 0.1689,
+        "n": 45,
+        "ci95": [
+         0.0667,
+         0.28
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0222,
+        "hits": 1,
+        "n": 45,
+        "ci95": [
+         0.0039,
+         0.1157
+        ]
+       },
+       "ac@3": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "avg@5": {
+        "value": 0.0889,
+        "n": 45,
+        "ci95": [
+         0.0311,
+         0.16
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 1.5,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.4615,
+        "hits": 6,
+        "n": 13,
+        "ci95": [
+         0.2321,
+         0.7086
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2,
+        "hits": 9,
+        "n": 45,
+        "ci95": [
+         0.109,
+         0.3382
+        ]
+       },
+       "ac@3": {
+        "value": 0.2444,
+        "hits": 11,
+        "n": 45,
+        "ci95": [
+         0.1424,
+         0.3867
+        ]
+       },
+       "avg@5": {
+        "value": 0.2356,
+        "n": 45,
+        "ci95": [
+         0.1244,
+         0.3689
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0667,
+        "hits": 3,
+        "n": 45,
+        "ci95": [
+         0.0229,
+         0.1786
+        ]
+       },
+       "ac@3": {
+        "value": 0.1556,
+        "hits": 7,
+        "n": 45,
+        "ci95": [
+         0.0775,
+         0.2878
+        ]
+       },
+       "avg@5": {
+        "value": 0.16,
+        "n": 45,
+        "ci95": [
+         0.0711,
+         0.2622
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 3.9,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.6923,
+        "hits": 9,
+        "n": 13,
+        "ci95": [
+         0.4237,
+         0.8732
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 9,
+        "ci95": [
+         0.0,
+         0.2991
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.0889,
+        "hits": 4,
+        "n": 45,
+        "ci95": [
+         0.0351,
+         0.2073
+        ]
+       },
+       "ac@3": {
+        "value": 0.1111,
+        "hits": 5,
+        "n": 45,
+        "ci95": [
+         0.0484,
+         0.235
+        ]
+       },
+       "avg@5": {
+        "value": 0.1156,
+        "n": 45,
+        "ci95": [
+         0.04,
+         0.2133
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": 0.0222,
+        "hits": 1,
+        "n": 45,
+        "ci95": [
+         0.0039,
+         0.1157
+        ]
+       },
+       "ac@3": {
+        "value": 0.0444,
+        "hits": 2,
+        "n": 45,
+        "ci95": [
+         0.0123,
+         0.1483
+        ]
+       },
+       "avg@5": {
+        "value": 0.0489,
+        "n": 45,
+        "ci95": [
+         0.0,
+         0.1111
+        ]
+       }
+      },
+      "analysed": 33,
+      "median_age_s": 28.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "High": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 6,
+        "ci95": [
+         0.0,
+         0.3903
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 14,
+        "ci95": [
+         0.0,
+         0.2153
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     },
+     "answers": {
+      "empty": 32,
+      "invalid": 12,
+      "ok": 1
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0787
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 45,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE3-OB": {
+   "cases": 15,
+   "invalid": 1,
+   "valid_only": {
+    "detection": {
+     "value": 0.9286,
+     "hits": 13,
+     "n": 14,
+     "ci95": [
+      0.6853,
+      0.9873
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 13,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.7,
+     "p90_s": 7.2,
+     "max_s": 33.2
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4286,
+        "hits": 6,
+        "n": 14,
+        "ci95": [
+         0.2138,
+         0.6741
+        ]
+       },
+       "ac@3": {
+        "value": 0.6429,
+        "hits": 9,
+        "n": 14,
+        "ci95": [
+         0.3876,
+         0.8366
+        ]
+       },
+       "avg@5": {
+        "value": 0.6,
+        "n": 14,
+        "ci95": [
+         0.3429,
+         0.8286
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 0.7,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4286,
+        "hits": 6,
+        "n": 14,
+        "ci95": [
+         0.2138,
+         0.6741
+        ]
+       },
+       "ac@3": {
+        "value": 0.6429,
+        "hits": 9,
+        "n": 14,
+        "ci95": [
+         0.3876,
+         0.8366
+        ]
+       },
+       "avg@5": {
+        "value": 0.6,
+        "n": 14,
+        "ci95": [
+         0.3429,
+         0.8286
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 1.7,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4286,
+        "hits": 6,
+        "n": 14,
+        "ci95": [
+         0.2138,
+         0.6741
+        ]
+       },
+       "ac@3": {
+        "value": 0.6429,
+        "hits": 9,
+        "n": 14,
+        "ci95": [
+         0.3876,
+         0.8366
+        ]
+       },
+       "avg@5": {
+        "value": 0.5857,
+        "n": 14,
+        "ci95": [
+         0.3429,
+         0.8004
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 47.3,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.5,
+       "hits": 7,
+       "n": 14,
+       "ci95": [
+        0.268,
+        0.732
+       ]
+      },
+      "ac@3": {
+       "value": 0.5,
+       "hits": 7,
+       "n": 14,
+       "ci95": [
+        0.268,
+        0.732
+       ]
+      },
+      "avg@5": {
+       "value": 0.5,
+       "n": 14,
+       "ci95": [
+        0.2143,
+        0.7857
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "ok": 14
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.5,
+       "hits": 7,
+       "n": 14,
+       "ci95": [
+        0.268,
+        0.732
+       ]
+      },
+      "ac@3": {
+       "value": 0.5,
+       "hits": 7,
+       "n": 14,
+       "ci95": [
+        0.268,
+        0.732
+       ]
+      },
+      "avg@5": {
+       "value": 0.5,
+       "n": 14,
+       "ci95": [
+        0.2143,
+        0.7857
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 14,
+     "n": 14,
+     "ci95": [
+      0.7847,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 0.9286,
+      "hits": 13,
+      "n": 14,
+      "ci95": [
+       0.6853,
+       0.9873
+      ]
+     },
+     "window_s": {
+      "min": 560,
+      "median": 560.0,
+      "max": 560
+     },
+     "post_fault_window_s_median": 720.0
+    },
+    "missed_after_false_alarm": 1,
+    "false_alarms": {
+     "count": 41,
+     "eligible_healthy_hours": 2.1778,
+     "per_hour": 18.8265
+    },
+    "time_to_detect_s": {
+     "n": 13,
+     "median": 171.5,
+     "p90": 228.9
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 0.8667,
+     "hits": 13,
+     "n": 15,
+     "ci95": [
+      0.6212,
+      0.9626
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 13,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.7,
+     "p90_s": 7.2,
+     "max_s": 33.2
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.4,
+        "hits": 6,
+        "n": 15,
+        "ci95": [
+         0.1982,
+         0.6425
+        ]
+       },
+       "ac@3": {
+        "value": 0.6,
+        "hits": 9,
+        "n": 15,
+        "ci95": [
+         0.3575,
+         0.8018
+        ]
+       },
+       "avg@5": {
+        "value": 0.56,
+        "n": 15,
+        "ci95": [
+         0.3067,
+         0.7867
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 0.7,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.4,
+        "hits": 6,
+        "n": 15,
+        "ci95": [
+         0.1982,
+         0.6425
+        ]
+       },
+       "ac@3": {
+        "value": 0.6,
+        "hits": 9,
+        "n": 15,
+        "ci95": [
+         0.3575,
+         0.8018
+        ]
+       },
+       "avg@5": {
+        "value": 0.56,
+        "n": 15,
+        "ci95": [
+         0.3067,
+         0.7867
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 1.7,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.4,
+        "hits": 6,
+        "n": 15,
+        "ci95": [
+         0.1982,
+         0.6425
+        ]
+       },
+       "ac@3": {
+        "value": 0.6,
+        "hits": 9,
+        "n": 15,
+        "ci95": [
+         0.3575,
+         0.8018
+        ]
+       },
+       "avg@5": {
+        "value": 0.5467,
+        "n": 15,
+        "ci95": [
+         0.3067,
+         0.7733
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 13,
+      "median_age_s": 47.3,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "High": {
+        "value": 1.0,
+        "hits": 3,
+        "n": 3,
+        "ci95": [
+         0.4385,
+         1.0
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.4667,
+       "hits": 7,
+       "n": 15,
+       "ci95": [
+        0.2481,
+        0.6988
+       ]
+      },
+      "ac@3": {
+       "value": 0.4667,
+       "hits": 7,
+       "n": 15,
+       "ci95": [
+        0.2481,
+        0.6988
+       ]
+      },
+      "avg@5": {
+       "value": 0.4667,
+       "n": 15,
+       "ci95": [
+        0.2,
+        0.7333
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "invalid": 1,
+      "ok": 14
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.4667,
+       "hits": 7,
+       "n": 15,
+       "ci95": [
+        0.2481,
+        0.6988
+       ]
+      },
+      "ac@3": {
+       "value": 0.4667,
+       "hits": 7,
+       "n": 15,
+       "ci95": [
+        0.2481,
+        0.6988
+       ]
+      },
+      "avg@5": {
+       "value": 0.4667,
+       "n": 15,
+       "ci95": [
+        0.2,
+        0.7333
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE3-SS": {
+   "cases": 16,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 16,
+     "n": 16,
+     "ci95": [
+      0.8064,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 16,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.4,
+     "p90_s": 0.7,
+     "max_s": 10.6
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 0.4,
+      "confidence_labels": {
+       "High": {
+        "value": 0.7273,
+        "hits": 8,
+        "n": 11,
+        "ci95": [
+         0.4344,
+         0.9025
+        ]
+       },
+       "Medium": {
+        "value": 0.3333,
+        "hits": 1,
+        "n": 3,
+        "ci95": [
+         0.0615,
+         0.7923
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 44.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.75,
+        "hits": 9,
+        "n": 12,
+        "ci95": [
+         0.4677,
+         0.9111
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 71.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6923,
+        "hits": 9,
+        "n": 13,
+        "ci95": [
+         0.4237,
+         0.8732
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.375,
+       "hits": 6,
+       "n": 16,
+       "ci95": [
+        0.1848,
+        0.6136
+       ]
+      },
+      "ac@3": {
+       "value": 0.375,
+       "hits": 6,
+       "n": 16,
+       "ci95": [
+        0.1848,
+        0.6136
+       ]
+      },
+      "avg@5": {
+       "value": 0.375,
+       "n": 16,
+       "ci95": [
+        0.125,
+        0.625
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "empty": 7,
+      "ok": 9
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 16,
+     "n": 16,
+     "ci95": [
+      0.8064,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 16,
+      "n": 16,
+      "ci95": [
+       0.8064,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 560,
+      "median": 560.0,
+      "max": 560
+     },
+     "post_fault_window_s_median": 720.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 121,
+     "eligible_healthy_hours": 2.4889,
+     "per_hour": 48.6161
+    },
+    "time_to_detect_s": {
+     "n": 16,
+     "median": 160.6,
+     "p90": 187.7
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 16,
+     "n": 16,
+     "ci95": [
+      0.8064,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 16,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.4,
+     "p90_s": 0.7,
+     "max_s": 10.6
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 0.4,
+      "confidence_labels": {
+       "High": {
+        "value": 0.7273,
+        "hits": 8,
+        "n": 11,
+        "ci95": [
+         0.4344,
+         0.9025
+        ]
+       },
+       "Medium": {
+        "value": 0.3333,
+        "hits": 1,
+        "n": 3,
+        "ci95": [
+         0.0615,
+         0.7923
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 44.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.75,
+        "hits": 9,
+        "n": 12,
+        "ci95": [
+         0.4677,
+         0.9111
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "ac@3": {
+        "value": 0.5625,
+        "hits": 9,
+        "n": 16,
+        "ci95": [
+         0.3318,
+         0.769
+        ]
+       },
+       "avg@5": {
+        "value": 0.5625,
+        "n": 16,
+        "ci95": [
+         0.3125,
+         0.8125
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 16,
+      "median_age_s": 71.2,
+      "confidence_labels": {
+       "High": {
+        "value": 0.6923,
+        "hits": 9,
+        "n": 13,
+        "ci95": [
+         0.4237,
+         0.8732
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 2,
+        "ci95": [
+         0.0,
+         0.6576
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": 0.375,
+       "hits": 6,
+       "n": 16,
+       "ci95": [
+        0.1848,
+        0.6136
+       ]
+      },
+      "ac@3": {
+       "value": 0.375,
+       "hits": 6,
+       "n": 16,
+       "ci95": [
+        0.1848,
+        0.6136
+       ]
+      },
+      "avg@5": {
+       "value": 0.375,
+       "n": 16,
+       "ci95": [
+        0.125,
+        0.625
+       ]
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "empty": 7,
+      "ok": 9
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "ac@3": {
+       "value": 0.0,
+       "hits": 0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.2775
+       ]
+      },
+      "avg@5": {
+       "value": 0.0,
+       "n": 10,
+       "ci95": [
+        0.0,
+        0.0
+       ]
+      }
+     }
+    }
+   }
+  },
+  "RE3-TT": {
+   "cases": 14,
+   "invalid": 0,
+   "valid_only": {
+    "detection": {
+     "value": 1.0,
+     "hits": 14,
+     "n": 14,
+     "ci95": [
+      0.7847,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 14,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.8,
+     "p90_s": 3.3,
+     "max_s": 6.0
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.2143,
+        "hits": 3,
+        "n": 14,
+        "ci95": [
+         0.0757,
+         0.4759
+        ]
+       },
+       "ac@3": {
+        "value": 0.2143,
+        "hits": 3,
+        "n": 14,
+        "ci95": [
+         0.0757,
+         0.4759
+        ]
+       },
+       "avg@5": {
+        "value": 0.2143,
+        "n": 14,
+        "ci95": [
+         0.0,
+         0.4286
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 0.8,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "High": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "ac@3": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "avg@5": {
+        "value": 0.2857,
+        "n": 14,
+        "ci95": [
+         0.0714,
+         0.5714
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 35.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       },
+       "High": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "ac@3": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "avg@5": {
+        "value": 0.2857,
+        "n": 14,
+        "ci95": [
+         0.0714,
+         0.5714
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 41.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "High": {
+        "value": 0.6667,
+        "hits": 4,
+        "n": 6,
+        "ci95": [
+         0.3,
+         0.9032
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "no_symptom": 14
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     }
+    },
+    "chance_detection": {
+     "value": 1.0,
+     "hits": 14,
+     "n": 14,
+     "ci95": [
+      0.7847,
+      1.0
+     ],
+     "detection_within_window": {
+      "value": 1.0,
+      "hits": 14,
+      "n": 14,
+      "ci95": [
+       0.7847,
+       1.0
+      ]
+     },
+     "window_s": {
+      "min": 740,
+      "median": 740.0,
+      "max": 740
+     },
+     "post_fault_window_s_median": 900.0
+    },
+    "missed_after_false_alarm": 0,
+    "false_alarms": {
+     "count": 299,
+     "eligible_healthy_hours": 2.8778,
+     "per_hour": 103.8996
+    },
+    "time_to_detect_s": {
+     "n": 14,
+     "median": 156.6,
+     "p90": 209.5
+    }
+   },
+   "invalid_as_wrong": {
+    "detection": {
+     "value": 1.0,
+     "hits": 14,
+     "n": 14,
+     "ci95": [
+      0.7847,
+      1.0
+     ]
+    },
+    "first_analysis_delay": {
+     "limit_s": 60,
+     "detected": 14,
+     "never_analysed": 0,
+     "too_late": 0,
+     "median_s": 0.8,
+     "p90_s": 3.3,
+     "max_s": 6.0
+    },
+    "rca_end_to_end": {
+     "first_analysis": {
+      "service": {
+       "ac@1": {
+        "value": 0.2143,
+        "hits": 3,
+        "n": 14,
+        "ci95": [
+         0.0757,
+         0.4759
+        ]
+       },
+       "ac@3": {
+        "value": 0.2143,
+        "hits": 3,
+        "n": 14,
+        "ci95": [
+         0.0757,
+         0.4759
+        ]
+       },
+       "avg@5": {
+        "value": 0.2143,
+        "n": 14,
+        "ci95": [
+         0.0,
+         0.4286
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 0.8,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       },
+       "High": {
+        "value": 0.5,
+        "hits": 3,
+        "n": 6,
+        "ci95": [
+         0.1876,
+         0.8124
+        ]
+       },
+       "Medium": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 1,
+        "ci95": [
+         0.0,
+         0.7935
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       }
+      }
+     },
+     "latest_within_120s": {
+      "service": {
+       "ac@1": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "ac@3": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "avg@5": {
+        "value": 0.2857,
+        "n": 14,
+        "ci95": [
+         0.0714,
+         0.5714
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 35.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 4,
+        "ci95": [
+         0.0,
+         0.4899
+        ]
+       },
+       "High": {
+        "value": 0.5714,
+        "hits": 4,
+        "n": 7,
+        "ci95": [
+         0.2505,
+         0.8418
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     },
+     "last_overall": {
+      "service": {
+       "ac@1": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "ac@3": {
+        "value": 0.2857,
+        "hits": 4,
+        "n": 14,
+        "ci95": [
+         0.1172,
+         0.5465
+        ]
+       },
+       "avg@5": {
+        "value": 0.2857,
+        "n": 14,
+        "ci95": [
+         0.0714,
+         0.5714
+        ]
+       }
+      },
+      "indicator": {
+       "ac@1": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "ac@3": {
+        "value": null,
+        "hits": 0,
+        "n": 0,
+        "ci95": null
+       },
+       "avg@5": {
+        "value": null,
+        "n": 0,
+        "ci95": null
+       }
+      },
+      "analysed": 14,
+      "median_age_s": 41.4,
+      "confidence_labels": {
+       "Competing": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 5,
+        "ci95": [
+         0.0,
+         0.4345
+        ]
+       },
+       "High": {
+        "value": 0.6667,
+        "hits": 4,
+        "n": 6,
+        "ci95": [
+         0.3,
+         0.9032
+        ]
+       },
+       "None": {
+        "value": 0.0,
+        "hits": 0,
+        "n": 3,
+        "ci95": [
+         0.0,
+         0.5615
+        ]
+       }
+      }
+     }
+    },
+    "rca_given_fault_time": {
+     "service": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "indicator": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     },
+     "answers": {
+      "no_symptom": 14
+     },
+     "symptom_not_true_service": {
+      "ac@1": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "ac@3": {
+       "value": null,
+       "hits": 0,
+       "n": 0,
+       "ci95": null
+      },
+      "avg@5": {
+       "value": null,
+       "n": 0,
+       "ci95": null
+      }
+     }
+    }
+   }
+  }
+ }
+}

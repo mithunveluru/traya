@@ -13,6 +13,8 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.security.SecureRandom;
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
@@ -54,6 +56,7 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
     private final RootCauseRanker ranker;
     private final JdbcTemplate jdbc;
     private final com.traya.intelligence.incident.IncidentPublisher publisher;
+    private final Clock clock;
     private final Counter analyses;
     private final Counter skipped;
     private final Timer analysisTimer;
@@ -68,11 +71,13 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
             RootCauseRanker ranker,
             JdbcTemplate jdbc,
             com.traya.intelligence.incident.IncidentPublisher publisher,
+            Clock clock,
             MeterRegistry meterRegistry) {
         this.engine = engine;
         this.ranker = ranker;
         this.jdbc = jdbc;
         this.publisher = publisher;
+        this.clock = clock;
         this.deserializer = new KafkaAvroDeserializer();
         this.deserializer.configure(
                 Map.of(
@@ -154,8 +159,9 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
             }
             String incidentId = event.getIncidentId().toString();
             jdbc.update(
-                    "UPDATE incidents SET status = 'correlating', updated_at = now()"
+                    "UPDATE incidents SET status = 'correlating', updated_at = ?"
                             + " WHERE id = ? AND status IN ('open', 'analyzed')",
+                    Timestamp.from(clock.instant()),
                     incidentId);
             RcaResult rca = analysisTimer.record(() -> ranker.rank(engine.correlate(symptom)));
             persist(incidentId, symptom.tenantId(), rca);
@@ -239,13 +245,14 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
     private void persist(String incidentId, String tenantId, RcaResult rca) {
         String analysisId = "ana_" + HexFormat.of().toHexDigits(RANDOM.nextLong(), 12);
         jdbc.update(
-                "INSERT INTO analysis_results (id, incident_id, engine_version, candidates, confidence)"
-                        + " VALUES (?, ?, ?, ?::jsonb, ?)",
+                "INSERT INTO analysis_results (id, incident_id, engine_version, candidates, confidence, created_at)"
+                        + " VALUES (?, ?, ?, ?::jsonb, ?, ?)",
                 analysisId,
                 incidentId,
                 rca.engineVersion(),
                 candidatesJson(rca),
-                rca.confidence());
+                rca.confidence(),
+                Timestamp.from(clock.instant()));
         for (RcaResult.RankedCandidate candidate : rca.candidates()) {
             for (Evidence evidence : candidate.scored().evidence()) {
                 insertEvidence(analysisId, evidence);
@@ -254,14 +261,16 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
         for (Evidence negative : rca.negativeEvidence()) {
             insertEvidence(analysisId, negative);
         }
-        jdbc.update("UPDATE incidents SET status = 'analyzed', updated_at = now() WHERE id = ?", incidentId);
+        Timestamp now = Timestamp.from(clock.instant());
+        jdbc.update("UPDATE incidents SET status = 'analyzed', updated_at = ? WHERE id = ?", now, incidentId);
         String summary = String.format(
                 Locale.ROOT, "%s — confidence %s (%.2f)", rca.topHypothesis(), rca.confidenceLabel(), rca.confidence());
         jdbc.update(
                 "INSERT INTO incident_events (incident_id, seq, ts, event_type, service_name, detail)"
-                        + " SELECT ?, coalesce(max(seq), 0) + 1, now(), 'analyze', NULL, ? FROM incident_events"
+                        + " SELECT ?, coalesce(max(seq), 0) + 1, ?, 'analyze', NULL, ? FROM incident_events"
                         + " WHERE incident_id = ?",
                 incidentId,
+                now,
                 summary,
                 incidentId);
         publisher.publish(
@@ -278,12 +287,14 @@ class IncidentAnalyzer implements SmartLifecycle, Runnable, HealthIndicator {
 
     private void insertEvidence(String analysisId, Evidence evidence) {
         jdbc.update(
-                "INSERT INTO evidence (analysis_id, evidence_type, weight, ref, detail) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO evidence (analysis_id, evidence_type, weight, ref, detail, created_at)"
+                        + " VALUES (?, ?, ?, ?, ?, ?)",
                 analysisId,
                 evidence.type().name().toLowerCase(Locale.ROOT),
                 evidence.weight(),
                 evidence.ref(),
-                evidence.description());
+                evidence.description(),
+                Timestamp.from(clock.instant()));
     }
 
     private String candidatesJson(RcaResult rca) {

@@ -1,0 +1,117 @@
+name: eval
+
+on:
+  # labels run more than the small set: "benchmark development" or "benchmark realtime"
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+    inputs:
+      split:
+        type: choice
+        options: [ci, development, heldout]
+        default: ci
+      datasets:
+        description: space separated, empty for all in the split
+        default: ""
+      speed:
+        default: "10"
+      workers:
+        default: "2"
+      shards:
+        description: fresh stacks to spread the cases over, 16 for development
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eval-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  SPLIT: ${{ inputs.split || (github.event.label.name == 'benchmark development' && 'development') || 'ci' }}
+  DATASETS: ${{ inputs.datasets }}
+  SPEED: ${{ inputs.speed || (github.event.label.name == 'benchmark realtime' && '1') || '10' }}
+  WORKERS: ${{ inputs.workers || '2' }}
+  SHARDS: ${{ inputs.shards || (github.event.label.name == 'benchmark development' && '16') || '1' }}
+
+jobs:
+  plan:
+    if: github.event.action != 'labeled' || startsWith(github.event.label.name, 'benchmark ')
+    runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      # the results name this commit, so it must be the pushed one and not a merge preview
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: plan
+        run: |
+          echo "shards=$(python3 -c 'import json, os; n = int(os.environ["SHARDS"]); print(json.dumps([f"{i}/{n}" for i in range(1, n + 1)]))')" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/traya-eval/rcaeval-*
+          key: rcaeval-${{ hashFiles('eval/checksums.json') }}-tests
+      - run: pip install -q -r eval/requirements.txt
+      - run: python -m pytest -q eval/tests
+
+  shard:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: gradle/actions/setup-gradle@v4
+      # each shard fetches only its own cases
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/traya-eval/rcaeval-*
+          key: rcaeval-${{ hashFiles('eval/checksums.json') }}-${{ env.SPLIT }}-${{ env.DATASETS }}-${{ matrix.shard }}
+      - run: make eval
+        env:
+          SHARD: ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ strategy.job-index }}
+          path: eval/results
+
+  score:
+    needs: [plan, shard]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - run: |
+          find collected -name collected.json -print0 | sort -z | xargs -0 -r bash eval/merge.sh scores
+          test -f scores/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scores
+          path: scores

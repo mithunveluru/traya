@@ -28,6 +28,12 @@ traya:
   auth:
     # same issuer as api-bff, which forwards the caller's token on every hop
     secret: ${TRAYA_AUTH_SECRET}
+  # replay only: time = sim-start + (real now - real-start) * speed; set all three or none.
+  # the traya.*.interval-ms settings are in this clock's time, so do not divide them by speed
+  clock:
+    real-start-ms: ${TRAYA_CLOCK_REAL_START_MS:}
+    sim-start-ms: ${TRAYA_CLOCK_SIM_START_MS:}
+    speed: ${TRAYA_CLOCK_SPEED:}
 
 logging:
   structured:

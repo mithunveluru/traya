@@ -7,6 +7,7 @@ import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.util.Map;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
@@ -29,11 +30,13 @@ public class IncidentPublisher implements DisposableBean {
     private static final Logger log = LoggerFactory.getLogger(IncidentPublisher.class);
 
     private final Producer<String, Object> producer;
+    private final Clock clock;
     private final Counter published;
 
     IncidentPublisher(
             @Value("${traya.kafka.bootstrap-servers}") String bootstrapServers,
             @Value("${traya.schema-registry.url}") String schemaRegistryUrl,
+            Clock clock,
             MeterRegistry meterRegistry) {
         this.producer = new KafkaProducer<>(Map.of(
                 ProducerConfig.BOOTSTRAP_SERVERS_CONFIG,
@@ -50,6 +53,7 @@ public class IncidentPublisher implements DisposableBean {
                 "all",
                 ProducerConfig.MAX_BLOCK_MS_CONFIG,
                 2000));
+        this.clock = clock;
         this.published =
                 Counter.builder("traya_incident_events_published_total").register(meterRegistry);
     }
@@ -59,7 +63,7 @@ public class IncidentPublisher implements DisposableBean {
                 .setTenantId(tenantId)
                 .setIncidentId(incidentId)
                 .setKind(kind)
-                .setOccurredAtEpochMillis(System.currentTimeMillis())
+                .setOccurredAtEpochMillis(clock.millis())
                 .setDetail(detail)
                 .build();
         producer.send(new ProducerRecord<>(Topics.INCIDENTS, tenantId, event), (metadata, error) -> {

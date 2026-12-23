@@ -6,6 +6,7 @@ import com.traya.intelligence.registry.ServiceRegistry;
 import com.traya.schema.avro.IncidentEventKind;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
@@ -36,6 +37,7 @@ public class IncidentService {
     private final ServiceRegistry registry;
     private final DependencyGraph graph;
     private final IncidentPublisher publisher;
+    private final Clock clock;
     private final long staleFiringMillis;
 
     IncidentService(
@@ -43,11 +45,13 @@ public class IncidentService {
             ServiceRegistry registry,
             DependencyGraph graph,
             IncidentPublisher publisher,
+            Clock clock,
             @Value("${traya.incident.stale-firing-ms:300000}") long staleFiringMillis) {
         this.jdbc = jdbc;
         this.registry = registry;
         this.graph = graph;
         this.publisher = publisher;
+        this.clock = clock;
         this.staleFiringMillis = staleFiringMillis;
     }
 
@@ -91,12 +95,12 @@ public class IncidentService {
      * detector's own state machine is in memory too — so after a restart the
      * only thing that can settle an incident is the age of its last breach.
      */
-    @Scheduled(fixedDelayString = "${traya.incident.sweep-interval-ms:60000}")
+    @Scheduled(fixedDelayString = "#{@clockWiring.realMillis(${traya.incident.sweep-interval-ms:60000})}")
     void sweepStaleFiringSeries() {
         try {
             int settled = jdbc.update(
                     "UPDATE incident_series SET firing = false WHERE firing AND last_fired_at < ?",
-                    new Timestamp(System.currentTimeMillis() - staleFiringMillis));
+                    new Timestamp(clock.millis() - staleFiringMillis));
             if (settled > 0) {
                 log.info("{} firing series went stale, settling their incidents", settled);
             }
@@ -123,7 +127,8 @@ public class IncidentService {
     /** Keeps a still-firing series from ageing out of the sweep. */
     public void touchFiring(String tenantId, String service, String metric) {
         jdbc.update(
-                "UPDATE incident_series SET last_fired_at = now() WHERE series_key = ? AND firing",
+                "UPDATE incident_series SET last_fired_at = ? WHERE series_key = ? AND firing",
+                Timestamp.from(clock.instant()),
                 tenantId + ":" + service + ":" + metric);
     }
 
@@ -140,18 +145,22 @@ public class IncidentService {
         String title = metric + " anomaly on " + service;
         // registers tenant + service first: the incidents row carries FKs to both
         String serviceId = registry.ensureService(tenantId, service);
+        Timestamp now = Timestamp.from(clock.instant());
         jdbc.update(
-                "INSERT INTO incidents (id, tenant_id, title, status, severity, onset_at, detected_at)"
-                        + " VALUES (?, ?, ?, 'open', ?, ?, now())",
+                "INSERT INTO incidents (id, tenant_id, title, status, severity, onset_at, detected_at, created_at,"
+                        + " updated_at) VALUES (?, ?, ?, 'open', ?, ?, ?, ?, ?)",
                 id,
                 tenantId,
                 title,
                 severity,
-                new Timestamp(onsetMillis));
+                new Timestamp(onsetMillis),
+                now,
+                now,
+                now);
         jdbc.update(
                 "INSERT INTO incident_services (incident_id, service_id, role) VALUES (?, ?, 'victim')", id, serviceId);
         timeline(id, onsetMillis, "onset", service, "detected change point");
-        timeline(id, System.currentTimeMillis(), "detect", service, detail);
+        timeline(id, clock.millis(), "detect", service, detail);
         recordFiring(id, seriesKey, z);
         publisher.publish(
                 tenantId,
@@ -170,7 +179,7 @@ public class IncidentService {
     /** The service is already covered: record the signal, never spawn a duplicate. */
     private void attachSignal(
             String incidentId, String tenantId, String service, String seriesKey, String detail, double z) {
-        timeline(incidentId, System.currentTimeMillis(), "signal", service, detail);
+        timeline(incidentId, clock.millis(), "signal", service, detail);
         recordFiring(incidentId, seriesKey, z);
         reassess(incidentId, tenantId);
         publisher.publish(
@@ -203,7 +212,7 @@ public class IncidentService {
                         existing);
             }
         }
-        timeline(incidentId, System.currentTimeMillis(), "attach", service, detail + " [" + role + "]");
+        timeline(incidentId, clock.millis(), "attach", service, detail + " [" + role + "]");
         recordFiring(incidentId, seriesKey, z);
         reassess(incidentId, tenantId);
         publisher.publish(
@@ -217,12 +226,13 @@ public class IncidentService {
     private void recordFiring(String incidentId, String seriesKey, double z) {
         jdbc.update(
                 "INSERT INTO incident_series (incident_id, series_key, peak_z, firing, last_fired_at)"
-                        + " VALUES (?, ?, ?, true, now()) ON CONFLICT (incident_id, series_key)"
+                        + " VALUES (?, ?, ?, true, ?) ON CONFLICT (incident_id, series_key)"
                         + " DO UPDATE SET peak_z = greatest(incident_series.peak_z, EXCLUDED.peak_z),"
-                        + " firing = true, last_fired_at = now()",
+                        + " firing = true, last_fired_at = EXCLUDED.last_fired_at",
                 incidentId,
                 seriesKey,
-                Math.abs(z));
+                Math.abs(z),
+                Timestamp.from(clock.instant()));
     }
 
     private void reassess(String incidentId, String tenantId) {
@@ -236,18 +246,25 @@ public class IncidentService {
         String candidate = Severity.of(peak, blast);
         String current = jdbc.queryForObject("SELECT severity FROM incidents WHERE id = ?", String.class, incidentId);
         if (Severity.outranks(candidate, current)) {
-            jdbc.update("UPDATE incidents SET severity = ?, updated_at = now() WHERE id = ?", candidate, incidentId);
-            timeline(incidentId, System.currentTimeMillis(), "severity", null, current + " -> " + candidate);
+            jdbc.update(
+                    "UPDATE incidents SET severity = ?, updated_at = ? WHERE id = ?",
+                    candidate,
+                    Timestamp.from(clock.instant()),
+                    incidentId);
+            timeline(incidentId, clock.millis(), "severity", null, current + " -> " + candidate);
         }
     }
 
     private void resolve(String incidentId, String tenantId) {
+        Timestamp now = Timestamp.from(clock.instant());
         int updated = jdbc.update(
-                "UPDATE incidents SET status = 'resolved', resolved_at = now(), updated_at = now()"
+                "UPDATE incidents SET status = 'resolved', resolved_at = ?, updated_at = ?"
                         + " WHERE id = ? AND status <> 'resolved'",
+                now,
+                now,
                 incidentId);
         if (updated > 0) {
-            timeline(incidentId, System.currentTimeMillis(), "resolve", null, "all signals recovered");
+            timeline(incidentId, clock.millis(), "resolve", null, "all signals recovered");
             publisher.publish(tenantId, incidentId, IncidentEventKind.RESOLVED, Map.of());
             log.info("incident {} resolved", incidentId);
         }
