@@ -41,7 +41,7 @@ token:
 chaos:
 	bash scripts/chaos/run-all.sh
 
-# SPLIT=ci|development, SPEED, WORKERS, DATASETS; starts and removes its own stack
+# SPLIT=ci|development, SPEED, WORKERS, DATASETS, SHARD=I/N; starts and removes its own stack
 eval:
 	bash eval/run.sh
 

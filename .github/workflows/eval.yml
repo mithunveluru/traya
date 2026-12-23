@@ -15,11 +15,51 @@ on:
         default: "10"
       workers:
         default: "2"
+      shards:
+        description: fresh stacks to spread the cases over, 16 for development
+        default: "1"
+
+env:
+  SPLIT: ${{ inputs.split || 'ci' }}
+  DATASETS: ${{ inputs.datasets }}
+  SPEED: ${{ inputs.speed || '10' }}
+  WORKERS: ${{ inputs.workers || '2' }}
+  SHARDS: ${{ inputs.shards || '1' }}
 
 jobs:
-  eval:
+  # one download shared by every shard, so the archive host is asked once
+  data:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      key: ${{ steps.plan.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: plan
+        run: |
+          echo "shards=$(python3 -c 'import json, os; n = int(os.environ["SHARDS"]); print(json.dumps([f"{i}/{n}" for i in range(1, n + 1)]))')" >>"$GITHUB_OUTPUT"
+          echo "key=rcaeval-14590730-$SPLIT-${DATASETS// /-}" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/traya-eval/*.zip
+          key: ${{ steps.plan.outputs.key }}
+      - run: pip install -q -r eval/requirements.txt
+      - run: |
+          read -ra datasets <<<"${DATASETS:+--datasets $DATASETS}"
+          python eval/replay.py download --split "$SPLIT" "${datasets[@]}"
+      - run: python -m pytest -q eval/tests
+
+  shard:
+    needs: data
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.data.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -30,19 +70,40 @@ jobs:
         with:
           python-version: "3.12"
       - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/traya-eval/*.zip
-          key: rcaeval-14590730-${{ inputs.split || 'ci' }}-${{ inputs.datasets }}
-      - run: pip install -q -r eval/requirements.txt && python -m pytest -q eval/tests
+          key: ${{ needs.data.outputs.key }}
       - run: make eval
         env:
-          SPLIT: ${{ inputs.split || 'ci' }}
-          DATASETS: ${{ inputs.datasets }}
-          SPEED: ${{ inputs.speed || '10' }}
-          WORKERS: ${{ inputs.workers || '2' }}
+          SHARD: ${{ matrix.shard }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eval-${{ inputs.split || 'ci' }}-${{ github.run_id }}
+          name: shard-${{ strategy.job-index }}
           path: eval/results
+
+  score:
+    needs: [data, shard]
+    if: ${{ !cancelled() && needs.data.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/traya-eval/*.zip
+          key: ${{ needs.data.outputs.key }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: collected
+      - run: |
+          find collected -name collected.json -print0 | sort -z | xargs -0 -r bash eval/merge.sh scores
+          test -f scores/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scores
+          path: scores
