@@ -20,7 +20,12 @@ The running intelligence service: schedules detection, stores incidents and cons
 - `TRAYA_CLOCK_REAL_START_MS`, `TRAYA_CLOCK_SIM_START_MS` and `TRAYA_CLOCK_SPEED` run that clock from a simulated start for replay; set all three or none
 - `@Scheduled` intervals are in clock time and go through `clockWiring.realMillis`; callers do not divide them by the speed
 - Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
+
+- Counters become rates and histograms become `.count` rates plus `.p95`, or `.mean` without buckets, when a window is read (`SampleConversion`). Nothing converted is stored
+- The interval in which a counter restarts has no rate, so a restart cannot breach
 - Detection judges each attribute set on its own but reports per metric: it breaches with the first set and recovers with the last. The set is named in the breach reason, never in the metric name
+- A tick reads only series with a sample in the recent window
+- Window chunks once read are kept in memory while their size in Redis is unchanged. It is only a cache: Redis stays the source and a restart loses nothing
 
 ## Work Guidance
 

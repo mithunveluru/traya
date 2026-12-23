@@ -84,7 +84,7 @@ class DetectionLoop {
         retryPending();
         Map<String, Set<String>> tenants;
         try {
-            tenants = catalog.tenantServices();
+            tenants = catalog.tenantServices(now - RECENT_WINDOW_MILLIS);
         } catch (RuntimeException e) {
             log.warn("detector window catalog unavailable: {}", e.toString());
             return;

@@ -1,6 +1,12 @@
 # Starter detection rules (ARCHITECTURE §3.4). Order matters: first match wins.
 # z is a robust z-score against the sliding baseline; worse is the direction that counts.
 rules:
+  # how often a histogram was recorded is traffic, whatever the histogram measures
+  - name: traffic
+    metric: "*duration*.count"
+    worse: both
+    z: 6
+    for: 60s
   - name: latency-spike
     metric: "*duration*"
     worse: up
