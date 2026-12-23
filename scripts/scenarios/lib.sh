@@ -7,6 +7,7 @@ set -euo pipefail
 
 TRAYA_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATEWAY="${TRAYA_OTLP_ENDPOINT:-http://localhost:8085}"
+PROCESSOR="${TRAYA_PROCESSOR_URL:-http://localhost:8082}"
 INTELLIGENCE="${TRAYA_INTELLIGENCE_URL:-http://localhost:8083}"
 TOKEN="${TRAYA_INGEST_TOKEN:-local-dev-token}"
 TENANT="${TRAYA_TENANT:-tnt_local}"
@@ -71,6 +72,7 @@ reset_scenario_state() {
 
 require_traya_up() {
   curl -sf "$GATEWAY/ready" >/dev/null 2>&1 || fail "gateway not ready at $GATEWAY — start it and 'make up'"
+  curl -sf "$PROCESSOR/ready" >/dev/null 2>&1 || fail "stream processor not ready at $PROCESSOR"
   curl -sf "$INTELLIGENCE/ready" >/dev/null 2>&1 || fail "intelligence not ready at $INTELLIGENCE"
   ok "Traya pipeline is up"
 }
@@ -107,9 +109,10 @@ assert_top_hypothesis() {
   done
   # a dead pipeline has not given a wrong answer, it has given none
   curl -sf "$GATEWAY/ready" >/dev/null || fail "gateway is no longer ready"
+  curl -sf "$PROCESSOR/ready" >/dev/null || fail "stream processor is no longer ready"
   curl -sf "$INTELLIGENCE/ready" >/dev/null || fail "intelligence is no longer ready"
   VERDICT=wrong
-  report_diagnosis
+  report_diagnosis || true
   fail "no RCA matching /$expect/ after ${timeout}s"
 }
 

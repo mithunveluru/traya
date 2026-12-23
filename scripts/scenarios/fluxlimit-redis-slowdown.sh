@@ -72,7 +72,8 @@ reset_scenario_state fluxlimit
 log "starting a dedicated Redis for FluxLimit on :6380 (isolated from Traya's)"
 docker rm -fv "$DEMO_REDIS" >/dev/null 2>&1 || true
 docker run -d --name "$DEMO_REDIS" -p 6380:6379 redis:7 >/dev/null
-until docker exec "$DEMO_REDIS" redis-cli ping >/dev/null 2>&1; do sleep 1; done
+timeout 60 bash -c "until docker exec $DEMO_REDIS redis-cli ping >/dev/null 2>&1; do sleep 1; done" \
+  || fail "the demo Redis did not start"
 
 log "launching the FluxLimit example app under the OpenTelemetry agent"
 # the example's own limit of 5 per 10s would reject most of the healthy traffic
@@ -87,7 +88,9 @@ OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer%20$TOKEN" \
   --fluxlimit.limit=100 \
   >"$LOGS/fluxlimit-app.log" 2>&1 &
 APP_PID=$!
-until curl -s -o /dev/null "$APP_URL?user=warmup" 2>/dev/null; do
+deadline=$((SECONDS + 180))
+until curl -s -o /dev/null --max-time 5 "$APP_URL?user=warmup" 2>/dev/null; do
+  [ "$SECONDS" -lt "$deadline" ] || fail "app did not answer (see $LOGS/fluxlimit-app.log)"
   kill -0 "$APP_PID" 2>/dev/null || fail "app failed to start (see $LOGS/fluxlimit-app.log)"
   sleep 3
 done
@@ -99,6 +102,7 @@ log "healthy responses: $responses"
 mostly 200 "$responses" || fail "the app was not healthy before the fault"
 
 log "injecting the Redis slowdown: ~110s of continuous CLIENT PAUSE past the 100ms timeout"
+FAULT_START=$(date +%s)
 # overlapping 1s pauses (re-issued every 0.8s) keep Redis effectively frozen;
 # every rate-limit check now exceeds the command timeout and fails closed to 429
 ( for _ in $(seq 1 140); do
@@ -114,9 +118,12 @@ log "responses during the slowdown: $responses"
 mostly 429 "$responses" || fail "the slowdown did not take hold"
 ok "slowdown window complete"
 
-spans=$(ch "SELECT count() FROM spans WHERE tenant_id='$TENANT' AND service_name='fluxlimit'")
-[ "$spans" -gt 0 ] || fail "no FluxLimit telemetry reached Traya"
+for table in spans metrics; do
+  rows=$(ch "SELECT count() FROM $table WHERE tenant_id='$TENANT' AND service_name='fluxlimit' AND ts >= fromUnixTimestamp($FAULT_START)")
+  [ "$rows" -gt 0 ] || fail "no FluxLimit $table from the slowdown reached Traya"
+done
 
 # Redis latency is the source; the 429 storm on fluxlimit is the victim symptom.
-assert_top_hypothesis "redis" 240
+# the blamed service itself, not a redis metric on some other service
+assert_top_hypothesis " (in|on) (db:)?redis( |$)" 240
 ok "FluxLimit scenario passed — Traya blamed Redis, not the rate limiter"

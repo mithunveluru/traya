@@ -51,9 +51,11 @@ Prometheus, Grafana, Loki, Tempo, and Jaeger can all *show* the data needed to
 answer those questions. None of them *answer* them. They render; the human
 correlates. Traya mechanizes that correlation for the common cases.
 
-| Traditional monitoring says | Traya says |
+The aim, as an illustration and not a recorded result:
+
+| Traditional monitoring says | Traya should say |
 | --- | --- |
-| "checkout latency is high" | "checkout latency is high **because** the `redis` hop it depends on is returning errored spans; checkout is the **victim**, redis is the **source**; evidence: 637 error spans in `EVAL`, onset 1.4 min before the symptom; CPU normal (z=-1.4), so this is not resource saturation; **confidence: High (0.87)**" |
+| "checkout latency is high" | "checkout latency is high **because** the `redis` calls it depends on are failing; checkout is the **victim**, redis is the **source**; the errors began before the symptom; CPU is normal, so this is not resource saturation; **confidence: High**" |
 
 Three things make this possible:
 

@@ -16,7 +16,9 @@ fi
 scenario="$1" runs="$2" logs="${3:-/tmp/traya-scenario-logs}"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || { echo "runs must be a positive number, got '$runs'" >&2; exit 2; }
 
-right=0 wrong=0 broken=0 summary=""
+mkdir -p "$logs"
+: >"$logs/summary.txt"
+right=0 wrong=0 broken=0
 for i in $(seq 1 "$runs"); do
   echo "════ run $i of $runs ════"
   mkdir -p "$logs/run-$i"
@@ -28,11 +30,10 @@ for i in $(seq 1 "$runs"); do
     1) wrong=$((wrong + 1)) result="wrong or missing diagnosis" ;;
     *) broken=$((broken + 1)) result="broke before a verdict (exit $status)" ;;
   esac
-  summary+="run $i: $result"$'\n'
+  # written as it happens, so a job that times out still shows the finished runs
+  echo "run $i: $result" >>"$logs/summary.txt"
 done
 
-{
-  printf '%s' "$summary"
-  echo "$right of $runs right, $wrong wrong or missing, $broken broke before a verdict"
-} | tee "$logs/summary.txt"
+echo "$right of $runs right, $wrong wrong or missing, $broken broke before a verdict" >>"$logs/summary.txt"
+cat "$logs/summary.txt"
 [ "$right" -eq "$runs" ]
