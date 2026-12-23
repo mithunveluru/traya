@@ -142,7 +142,7 @@ class DetectionLoop {
     private void evaluateAll(String tenantId, List<SeriesStatsSource.SeriesZ> stats, long now) {
         Map<String, MetricChange> metrics = new LinkedHashMap<>();
         for (SeriesStatsSource.SeriesZ stat : stats) {
-            rules.match(stat.metricName())
+            rules.match(stat.metricName(), stat.histogramCount())
                     .ifPresent(rule -> evaluate(
                             tenantId,
                             stat,

@@ -73,13 +73,15 @@ class DetectionLoopTest {
 
     /** One route of a delta histogram with bounds 0.1, 0.5 and 2 seconds; {@code countsAt} gives its buckets. */
     private static Series latency(String route, long intervalMillis, LongFunction<List<Long>> countsAt) {
+        return histogram("http.server.duration.count", route, intervalMillis, countsAt);
+    }
+
+    private static Series histogram(
+            String metric, String route, long intervalMillis, LongFunction<List<Long>> countsAt) {
         return new Series(intervalMillis, t -> {
             List<Long> counts = countsAt.apply(t);
             var histogram = new MetricMeaning.Histogram(1.0, List.of(0.1, 0.5, 2.0), counts);
-            return signal(
-                            "http.server.duration.count",
-                            t,
-                            counts.stream().mapToLong(Long::longValue).sum())
+            return signal(metric, t, counts.stream().mapToLong(Long::longValue).sum())
                     .attributes(Map.of("http.route", route))
                     .metricMeaning(new MetricMeaning(
                             Temporality.DELTA, true, (T0 + t - intervalMillis) * 1_000_000, histogram))
@@ -469,5 +471,28 @@ class DetectionLoopTest {
         runUntil(FAULT + 10 * MINUTE);
 
         assertThat(breaches).isEmpty();
+    }
+
+    private static final List<String> COUNTS = List.of(
+            "http.server.request.body.size.count", "db.client.connections.pool.wait.count", "rpc.message.count");
+
+    @Test
+    void moreTrafficIsNotABreachWhateverTheHistogramMeasures() {
+        COUNTS.forEach(metric -> series.add(histogram(
+                metric, "/pay", 15_000, t -> t < FAULT ? List.of(97L, 3L, 0L, 0L) : List.of(291L, 9L, 0L, 0L))));
+
+        runUntil(FAULT + 5 * MINUTE);
+
+        assertThat(breaches).isEmpty();
+    }
+
+    @Test
+    void lessTrafficIsABreachWhateverTheHistogramMeasures() {
+        COUNTS.forEach(metric -> series.add(histogram(
+                metric, "/pay", 15_000, t -> t < FAULT ? List.of(97L, 3L, 0L, 0L) : List.of(10L, 0L, 0L, 0L))));
+
+        runUntil(FAULT + 5 * MINUTE);
+
+        assertThat(breaches).extracting(b -> b.split(" ")[0]).containsExactlyInAnyOrderElementsOf(COUNTS);
     }
 }

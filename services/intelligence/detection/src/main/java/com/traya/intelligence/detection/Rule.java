@@ -6,8 +6,10 @@ import java.util.regex.Pattern;
  * One human-authored detection rule: fire when z passes the threshold, in the harmful direction, FOR the window.
  *
  * @param metricGlob one or more globs with commas between them, any of which may match
+ * @param histogramCounts also judges how often any histogram was recorded, whatever its name
  */
-public record Rule(String name, String metricGlob, double zThreshold, long forMillis, Direction worse) {
+public record Rule(
+        String name, String metricGlob, double zThreshold, long forMillis, Direction worse, boolean histogramCounts) {
 
     /** Which way a value moves when things get worse. */
     public enum Direction {
@@ -23,6 +25,10 @@ public record Rule(String name, String metricGlob, double zThreshold, long forMi
         if (zThreshold <= 0 || forMillis < 0) {
             throw new IllegalArgumentException("rule " + name + ": z must be > 0 and for >= 0");
         }
+    }
+
+    public Rule(String name, String metricGlob, double zThreshold, long forMillis, Direction worse) {
+        this(name, metricGlob, zThreshold, forMillis, worse, false);
     }
 
     public boolean breachedBy(double z) {

@@ -269,7 +269,7 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 
 | Rule | Metric pattern | Worse | z | Sustain |
 | --- | --- | --- | --- | --- |
-| `request-drop` | `*duration*.count` | down | 6 | 60s |
+| `request-drop` | `*duration*.count` and the count of any histogram | down | 6 | 60s |
 | `latency-spike` | `*duration*` | up | 4 | 60s |
 | `error-rate-spike` | `*error*` | up | 4 | 60s |
 | `pool-left` | `*pool*` with `available` or `idle` as a word | down | 5 | 60s |

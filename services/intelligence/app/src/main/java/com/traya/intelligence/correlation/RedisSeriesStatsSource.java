@@ -140,7 +140,10 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
                     lookbackMillis,
                     locate);
             if (stat != null) {
-                found.add(stat);
+                found.add(
+                        SampleConversion.isHistogramCount(converted.getKey(), samples)
+                                ? stat.asHistogramCount()
+                                : stat);
             }
         }
         stats.addAll(found);

@@ -35,13 +35,21 @@ public final class RuleSet {
                     ((Number) rule.get("z")).doubleValue(),
                     parseDuration(String.valueOf(rule.getOrDefault("for", "60s"))),
                     Rule.Direction.valueOf(
-                            String.valueOf(rule.getOrDefault("worse", "both")).toUpperCase(Locale.ROOT))));
+                            String.valueOf(rule.getOrDefault("worse", "both")).toUpperCase(Locale.ROOT)),
+                    Boolean.TRUE.equals(rule.get("histogram-counts"))));
         }
         return new RuleSet(rules);
     }
 
     public Optional<Rule> match(String metricName) {
-        return rules.stream().filter(rule -> rule.matches(metricName)).findFirst();
+        return match(metricName, false);
+    }
+
+    /** {@code histogramCount} is whether the metric is known to be how often a histogram was recorded. */
+    public Optional<Rule> match(String metricName, boolean histogramCount) {
+        return rules.stream()
+                .filter(rule -> histogramCount && rule.histogramCounts() || rule.matches(metricName))
+                .findFirst();
     }
 
     public List<Rule> rules() {
