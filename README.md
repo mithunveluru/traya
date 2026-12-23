@@ -273,6 +273,7 @@ a sliding baseline) in the harmful direction, sustained for a `FOR` window:
 | `error-rate-spike` | `*error*` | up | 4 | 60s |
 | `saturation` | `*pool*` | up | 5 | 60s |
 | `overload` | `*rate_limited*` | up | 4 | 60s |
+| `traffic-drop` | `*.rate` | down | 6 | 60s |
 | `cpu`, `memory`, `disk`, `sockets`, `queue` | the same word | up | 6 | 60s |
 | `statistical-default` | `*` | either | 6 | 60s |
 

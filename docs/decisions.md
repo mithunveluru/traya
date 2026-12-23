@@ -67,3 +67,13 @@ On development cases the old detector raised 63 false alarms an hour. Dips, burs
 The values were compared on development cases only, with an offline copy of the detector. Floors from 2% to 10% gave nearly the same result, so 5% is not a fitted value.
 
 Rejected: raising the thresholds, which hides real faults and leaves the causes in place, and a seasonality model, because the recordings are too short to test one.
+
+## D11 Request series come from stored spans
+
+Each detection pass asks ClickHouse for request rate, error ratio, 429 ratio and p95 latency per service, and the same per called dependency, in 15 s buckets. Nothing is kept between passes, so late or replayed spans are counted right and a restart loses nothing. The span kind is kept as the attribute `span.kind`; for spans without one, a span whose parent is in another service counts as a request.
+
+Ratios never scale by less than one failed request in a typical bucket, rates by less than their chance variation, and latencies by less than 1 ms. Buckets under five requests give no ratio or latency. A rise in traffic alone is not a breach; a drop is.
+
+The cost is about a quarter of a core per tenant sending a million spans in 30 minutes, measured on synthetic spans. Finding active tenants reads the whole `ts` column, which has not been measured with weeks of history. If ClickHouse is down, metric detection goes on and the failure is counted.
+
+Rejected: counters in Redis, which count replayed spans twice, and rollup tables, until the query cost is a problem.

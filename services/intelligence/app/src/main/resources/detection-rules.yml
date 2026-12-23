@@ -22,6 +22,12 @@ rules:
     worse: up
     z: 4
     for: 60s
+  # more traffic is not a fault; if it hurts, latency, errors or saturation show it
+  - name: traffic-drop
+    metric: "*.rate"
+    worse: down
+    z: 6
+    for: 60s
   # resource use: a drop is relief or a restart, not saturation
   - name: cpu
     metric: "*cpu*"
