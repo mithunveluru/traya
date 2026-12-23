@@ -9,10 +9,10 @@ Phase: 0, baseline. Work happens in a worktree cut from `9d716ed`.
 | `make build` | pass, 131 backend tests, 0 failed, 0 skipped, 16 min on one worker |
 | `pnpm lint`, dashboard tests, dashboard build | pass, 8 tests |
 | `ci` workflow | green on `9d716ed` |
-| `chaos` workflow | 6 of its last 8 runs passed, disabled by GitHub since 2026-09-21 |
-| `integration-scenarios` workflow | failed in all 9 runs on record, disabled by GitHub since 2026-09-21 |
+| `chaos` workflow | 6 of its last 8 weekly runs passed; passed again on 2026-12-23 |
+| `integration-scenarios` workflow | failed in all 9 weekly runs on record, before the scenario could start; now boots and reports a verdict |
 | `make up` | not run locally, disk is too small; covered by the workflows |
-| FluxLimit scenario pass rate | not measured; the scenario now runs on the public code but not yet against the full stack |
+| FluxLimit scenario pass rate | 0 of 5 on 2026-12-23. All five ran cleanly, about 98% of requests were rejected during the fault, and Traya opened no incident |
 
 The integration workflow never set `TRAYA_AUTH_SECRET`, so `intelligence` exited at boot. In the two failed runs checked, the scenario step was skipped. Booting the jar without the variable reproduces the failure.
 
@@ -26,9 +26,8 @@ Fixing that was not enough. The workflow cloned the public FluxLimit, whose exam
 
 ## Next
 
-- Dispatch `integration-scenarios` with several runs and record the pass rate
 - Phase 1: replay clock, RCAEval converter, scoring, first published numbers
 
 ## Blockers
 
-- `chaos` and `integration-scenarios` have to be enabled again before they can run
+None
