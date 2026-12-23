@@ -357,30 +357,17 @@ make up
 scripts/scenarios/fluxlimit-redis-slowdown.sh
 ```
 
-The script warms up healthy traffic, pauses FluxLimit's dedicated Redis for
-~110 s so commands exceed their timeout, and asserts Traya's verdict. Observed
-result from a real run:
+The script fetches FluxLimit's public Spring Boot example at a pinned commit,
+runs it unmodified under the stock OpenTelemetry Java agent, warms up healthy
+traffic, pauses FluxLimit's dedicated Redis for ~110 s so commands exceed their
+timeout, and exits non-zero if Traya's top hypothesis does not name Redis.
 
-```
-incident      inc_…  status=analyzed  severity=high
-symptom       fluxlimit                          (victim, analysed from here)
-source        redis                              (provider)
-
-top hypothesis
-  637 error spans in redis 'EVAL'                score 0.873   Confidence: High
-
-ranked candidates
-  637 error spans in redis 'EVAL'                0.873
-  fluxlimit.requests z=-100                      0.779   (co-symptom on the victim)
-
-ruled out
-  process.cpu.utilization normal (z=-1.4) on fluxlimit — not resource-bound
-```
-
-The script exits non-zero if the top hypothesis does not name Redis, so this
-is a test, not a demo. It runs weekly in CI. Two further integrations
-(FlowSight, ClearClause) are surveyed in
+Traya has not passed it in this form yet. Earlier results came from hand-made
+gauges in an unpublished copy of FluxLimit and are not repeated here. What the
+agent really sends, and why the current engine is expected to miss it, is in
 [docs/reference-integrations.md](docs/reference-integrations.md).
+
+Two further integrations, FlowSight and ClearClause, are surveyed there too.
 
 ---
 
@@ -461,8 +448,7 @@ curl -X POST http://localhost:8085/api/v1/events \
        "occurred_at":"2026-01-16T10:00:00Z","idempotency_key":"deploy:payment:2.3.1"}'
 ```
 
-Then produce a real incident with the FluxLimit scenario above and watch it
-appear in the dashboard without refreshing — incidents are pushed over
+Incidents appear in the dashboard without refreshing — they are pushed over
 WebSocket as they open, update, and complete analysis.
 
 ### Verify
