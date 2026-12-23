@@ -25,4 +25,13 @@ final class AuthContext {
             throw new AccessDeniedException("requires responder role");
         }
     }
+
+    /** Changing where notifications go is an admin action, not a responder one. */
+    static void requireAdmin(Authentication authentication) {
+        boolean allowed = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_admin"));
+        if (!allowed) {
+            throw new AccessDeniedException("requires admin role");
+        }
+    }
 }

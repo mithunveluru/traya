@@ -83,7 +83,8 @@ class IncidentController {
         args.add(offset);
 
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT i.id, i.title, i.status, i.severity, i.onset_at FROM incidents i " + where
+                "SELECT i.id, i.title, i.status, i.severity, i.onset_at, i.acknowledged_at,"
+                        + " i.acknowledged_by, i.assignee FROM incidents i " + where
                         + " ORDER BY i.onset_at DESC NULLS LAST, i.id LIMIT ? OFFSET ?",
                 args.toArray());
         boolean hasMore = rows.size() > pageSize;
@@ -205,6 +206,9 @@ class IncidentController {
         body.put("status", row.get("status"));
         body.put("severity", row.get("severity"));
         body.put("onset_at", iso(row.get("onset_at")));
+        body.put("acknowledged_at", iso(row.get("acknowledged_at")));
+        body.put("acknowledged_by", row.get("acknowledged_by"));
+        body.put("assignee", row.get("assignee"));
         body.put(
                 "affected_services",
                 jdbc
@@ -226,8 +230,8 @@ class IncidentController {
 
     private Map<String, Object> requireIncident(String tenant, String id) {
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT id, title, status, severity, onset_at, resolved_at FROM incidents"
-                        + " WHERE tenant_id = ? AND id = ?",
+                "SELECT id, title, status, severity, onset_at, resolved_at, acknowledged_at,"
+                        + " acknowledged_by, assignee FROM incidents WHERE tenant_id = ? AND id = ?",
                 tenant,
                 id);
         if (rows.isEmpty()) {
