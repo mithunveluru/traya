@@ -19,8 +19,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Periodic rule + statistical evaluation over the Redis detector windows.
- * Breaches that fail to persist are retried next tick so a transient
- * Postgres outage delays an incident instead of dropping it.
+ * Breaches and recoveries that fail to persist are retried next tick, in order
+ * per series, so a transient Postgres outage delays them instead of dropping them.
  */
 @Component
 class DetectionLoop {
@@ -31,7 +31,7 @@ class DetectionLoop {
     private static final long STATE_TTL_MILLIS = 2 * 60 * 60_000;
     private static final int MAX_PENDING = 1_000;
 
-    private record PendingBreach(String tenantId, String service, String metric, double z, long onset, String reason) {}
+    private record Pending(String seriesKey, Runnable store) {}
 
     private final WindowCatalog catalog;
     private final SeriesStatsSource series;
@@ -40,7 +40,7 @@ class DetectionLoop {
     private final Clock clock;
     private final Map<String, SeriesState> states = new HashMap<>();
     private final Map<String, Long> lastSeen = new HashMap<>();
-    private final List<PendingBreach> pending = new ArrayList<>();
+    private final List<Pending> pending = new ArrayList<>();
     private final Counter breaches;
     private final Counter failures;
 
@@ -95,40 +95,56 @@ class DetectionLoop {
         state.update(stat.recentMedian(), stat.baseline()::z, now, rule).ifPresent(transition -> {
             if (transition instanceof SeriesState.Transition.Fired fired) {
                 breaches.increment();
-                dispatch(new PendingBreach(
-                        tenantId, stat.service(), stat.metricName(), fired.z(), fired.onsetMillis(), fired.reason()));
+                store(new Pending(
+                        key,
+                        () -> incidents.handleBreach(
+                                tenantId,
+                                stat.service(),
+                                stat.metricName(),
+                                fired.z(),
+                                fired.onsetMillis(),
+                                fired.reason())));
             } else {
-                incidents.handleRecovery(tenantId, stat.service(), stat.metricName());
+                store(new Pending(key, () -> incidents.handleRecovery(tenantId, stat.service(), stat.metricName())));
             }
         });
         // a breach fires once, so keep sustained ones out of the staleness sweep
         if (state.phase() == SeriesState.Phase.FIRING) {
-            incidents.touchFiring(tenantId, stat.service(), stat.metricName());
+            try {
+                incidents.touchFiring(tenantId, stat.service(), stat.metricName());
+            } catch (RuntimeException e) {
+                log.warn("could not refresh firing series {}: {}", key, e.toString());
+            }
         }
     }
 
-    private void dispatch(PendingBreach breach) {
+    private void store(Pending change) {
+        // a recovery must not overtake the breach it ends
+        boolean waiting = pending.stream().anyMatch(p -> p.seriesKey().equals(change.seriesKey()));
+        if (!waiting && tryStore(change)) {
+            return;
+        }
+        if (pending.size() >= MAX_PENDING) {
+            // bounded during prolonged outages, oldest changes drop first
+            log.error("pending queue full, dropping {}", pending.remove(0).seriesKey());
+        }
+        pending.add(change);
+    }
+
+    private boolean tryStore(Pending change) {
         try {
-            incidents.handleBreach(
-                    breach.tenantId(), breach.service(), breach.metric(), breach.z(), breach.onset(), breach.reason());
+            change.store().run();
+            return true;
         } catch (RuntimeException e) {
             failures.increment();
-            if (pending.size() >= MAX_PENDING) {
-                // bounded during prolonged outages, oldest breaches drop first
-                pending.remove(0);
-                log.error("pending breach queue full, dropping oldest");
-            }
-            log.error("incident persistence failed, will retry: {}", e.toString());
-            pending.add(breach);
+            log.error("could not store {}, will retry: {}", change.seriesKey(), e.toString());
+            return false;
         }
     }
 
     private void retryPending() {
-        if (pending.isEmpty()) {
-            return;
-        }
-        List<PendingBreach> retry = new ArrayList<>(pending);
+        List<Pending> retry = new ArrayList<>(pending);
         pending.clear();
-        retry.forEach(this::dispatch);
+        retry.forEach(this::store);
     }
 }
