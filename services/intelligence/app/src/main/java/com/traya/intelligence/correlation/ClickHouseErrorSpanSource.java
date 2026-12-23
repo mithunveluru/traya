@@ -1,5 +1,6 @@
 package com.traya.intelligence.correlation;
 
+import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -57,30 +58,35 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
             + " NOT IN (408, 425, 429)) OR " + GRPC_STATUS + " IN ('3', '5', '6', '7', '9', '11', '16',"
             + " 'INVALID_ARGUMENT', 'NOT_FOUND', 'ALREADY_EXISTS', 'PERMISSION_DENIED', 'FAILED_PRECONDITION',"
             + " 'OUT_OF_RANGE', 'UNAUTHENTICATED')";
-    /** A call its caller cancelled is an error in the span, but nobody's failure. */
-    private static final String FAILED = "(status_code = 'ERROR' AND " + GRPC_STATUS + " NOT IN ('1', 'CANCELLED'))";
+    /** A call its caller cancelled is an error in the span, but no failure of its own. */
+    private static final String CANCELLED = "(status_code = 'ERROR' AND " + GRPC_STATUS + " IN ('1', 'CANCELLED'))";
+
+    private static final String FAILED = "(status_code = 'ERROR' AND NOT " + CANCELLED + ")";
 
     private static final String OPERATION =
             "service_name, name, " + KIND + " AS kind, " + PEER + " AS peer, " + ADDRESS + " AS address";
 
+    private static final String ROUTE = "cityHash64(name, " + ADDRESS + ")";
+
     private static final String FAILURES =
-            "SELECT service_name, name, kind, peer, address, rejected, total, first_seen,"
+            "SELECT service_name, name, kind, peer, address, rejected, route, total, first_seen,"
                     + " s.1 AS id, s.2 AS parent, s.3 AS at FROM (SELECT " + OPERATION + ", " + REJECTED
-                    + " AS rejected, count() AS total,"
+                    + " AS rejected, " + ROUTE + " AS route, count() AS total,"
                     + " toUnixTimestamp64Milli(min(ts)) AS first_seen, groupArraySample(" + SAMPLE + ", 1)((" + SPAN
                     + ", "
                     + PARENT + ", toUnixTimestamp64Milli(ts))) AS sample FROM spans FINAL WHERE" + IN_WINDOW + " AND "
                     + FAILED
                     + " AND service_name IN (:services)"
-                    + " GROUP BY service_name, name, kind, peer, address, rejected"
+                    + " GROUP BY service_name, name, kind, peer, address, rejected, route"
                     + " ORDER BY total DESC, service_name, name, address"
                     + " LIMIT " + MAX_OPERATIONS + ") ARRAY JOIN sample AS s" + LIMITS;
 
-    private static final String HEALTHY = "SELECT service_name, name, address, arrayJoin(sample) AS id FROM ("
-            + "SELECT service_name, name, " + ADDRESS + " AS address, count() AS total, groupArraySample(" + SAMPLE
+    private static final String HEALTHY = "SELECT service_name, route, arrayJoin(sample) AS id FROM ("
+            + "SELECT service_name, " + ROUTE + " AS route, groupArraySample(" + SAMPLE
             + ", 1)(" + SPAN + ") AS sample FROM spans WHERE" + IN_WINDOW + " AND status_code != 'ERROR'"
-            + " AND service_name IN (:services) AND name IN (:names) GROUP BY service_name, name, address"
-            + " ORDER BY total DESC LIMIT " + MAX_OPERATIONS + ")" + LIMITS;
+            // hashes, because names can be long enough to exceed the size of a query
+            + " AND service_name IN (:services) AND " + ROUTE + " IN (:routes)"
+            + " GROUP BY service_name, route)" + LIMITS;
 
     /** The spans of one name that go to one place. */
     private record Operation(String service, String name, String kind, String peer, String address, boolean rejected) {
@@ -94,18 +100,21 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                     rs.getString("address"),
                     rs.getInt("rejected") == 1);
         }
+    }
 
-        Route route() {
-            return new Route(service, name, address);
+    private record Failure(
+            Operation operation, String route, long total, long firstSeen, String id, String parent, long at) {
+
+        Route usualRoute() {
+            return new Route(operation.service(), route);
         }
     }
 
-    private record Failure(Operation operation, long total, long firstSeen, String id, String parent, long at) {}
-
-    private record Route(String service, String name, String address) {}
+    /** The calls of a service with one name and address, both in {@code hash}. */
+    private record Route(String service, String hash) {}
 
     /** The spans of one operation directly under a span; {@code failed} unless they worked when tried again. */
-    private record Children(Operation operation, boolean failed) {}
+    private record Children(Operation operation, boolean failed, boolean cancelled) {}
 
     private record Parent(String service, String peer) {}
 
@@ -178,6 +187,13 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
         List<Operation> failedBelow =
                 under.stream().filter(Children::failed).map(Children::operation).toList();
         if (failedBelow.isEmpty()) {
+            // nothing else went wrong, so the call was given up because it hung
+            failedBelow = under.stream()
+                    .filter(Children::cancelled)
+                    .map(Children::operation)
+                    .toList();
+        }
+        if (failedBelow.isEmpty()) {
             return Set.of(origin(operation, callee(failure, under, parents, usual), operation.service()));
         }
         // of a service that was not asked for, or past the limit: nothing else would count these
@@ -233,7 +249,7 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
         if (inside && !parent.peer().isEmpty()) {
             return parent.peer();
         }
-        String usually = usual.getOrDefault(operation.route(), "");
+        String usually = usual.getOrDefault(failure.usualRoute(), "");
         return usually.isEmpty() ? named(operation) : usually;
     }
 
@@ -257,6 +273,7 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                 params,
                 (rs, rowNum) -> new Failure(
                         Operation.of(rs),
+                        rs.getString("route"),
                         rs.getLong("total"),
                         rs.getLong("first_seen"),
                         rs.getString("id"),
@@ -271,8 +288,9 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                     "SELECT " + PARENT + " AS parent, " + OPERATION + ", "
                             + "maxIf(" + REJECTED + ", " + FAILED + ") AS rejected, countIf(" + FAILED + ") > 0"
                             // tried again only if it started once the failure was over
-                            + " AND maxIf(toUnixTimestamp64Nano(ts), NOT " + FAILED
-                            + ") < maxIf(toUnixTimestamp64Nano(ts) + duration_ns, " + FAILED + ") AS failed"
+                            + " AND maxIf(toUnixTimestamp64Nano(ts), status_code != 'ERROR'"
+                            + ") < maxIf(toUnixTimestamp64Nano(ts) + duration_ns, " + FAILED + ") AS failed,"
+                            + " countIf(" + CANCELLED + ") > 0 AS cancelled"
                             + " FROM spans WHERE" + IN_WINDOW + " AND " + PARENT + " IN (" + String.join(",", ids) + ")"
                             // reads a message later and on its own account
                             + " AND kind != 'consumer' GROUP BY parent, service_name, name, kind, peer, address"
@@ -280,7 +298,8 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                     around,
                     rs -> {
                         children.computeIfAbsent(rs.getString("parent"), p -> new ArrayList<>())
-                                .add(new Children(Operation.of(rs), rs.getInt("failed") == 1));
+                                .add(new Children(
+                                        Operation.of(rs), rs.getInt("failed") == 1, rs.getInt("cancelled") == 1));
                     });
         }
         return children;
@@ -296,8 +315,9 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
                 .collect(Collectors.toSet());
         if (!ids.isEmpty()) {
             clickhouse.query(
-                    "SELECT " + SPAN + " AS id, any(service_name) AS service, any(" + PEER
-                            + ") AS peer FROM spans WHERE" + IN_WINDOW + " AND " + SPAN + " IN ("
+                    "SELECT " + SPAN + " AS id, any(service_name) AS service, any(if(" + KIND
+                            + " = 'client', " + PEER + ", '')) AS peer FROM spans WHERE" + IN_WINDOW + " AND " + SPAN
+                            + " IN ("
                             + String.join(",", ids) + ") GROUP BY id" + LIMITS,
                     around,
                     rs -> {
@@ -311,19 +331,21 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
     private Map<Route, String> usualCallees(
             Map<String, Object> window, Map<String, Object> around, List<Failure> sample) {
         Map<Route, Operation> wanted = sample.stream()
-                .map(Failure::operation)
-                .filter(o -> o.peer().isEmpty()
-                        && (o.kind().equals("client") || o.kind().isEmpty()))
-                .collect(Collectors.toMap(Operation::route, o -> o, (a, b) -> a));
+                .filter(f -> f.operation().peer().isEmpty()
+                        && (f.operation().kind().equals("client")
+                                || f.operation().kind().isEmpty()))
+                .collect(Collectors.toMap(Failure::usualRoute, Failure::operation, (a, b) -> a));
         if (wanted.isEmpty()) {
             return Map.of();
         }
         Map<String, Object> params = new HashMap<>(window);
         params.put("services", wanted.keySet().stream().map(Route::service).collect(Collectors.toSet()));
-        params.put("names", wanted.keySet().stream().map(Route::name).collect(Collectors.toSet()));
+        params.put(
+                "routes",
+                wanted.keySet().stream().map(Route::hash).map(BigInteger::new).collect(Collectors.toSet()));
         Map<Route, List<String>> healthy = new HashMap<>();
         clickhouse.query(HEALTHY, params, rs -> {
-            Route route = new Route(rs.getString("service_name"), rs.getString("name"), rs.getString("address"));
+            Route route = new Route(rs.getString("service_name"), rs.getString("route"));
             if (wanted.containsKey(route)) {
                 healthy.computeIfAbsent(route, r -> new ArrayList<>()).add(rs.getString("id"));
             }

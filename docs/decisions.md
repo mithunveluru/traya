@@ -110,15 +110,15 @@ Known limits: pods told apart only by resource attributes share a series, a seri
 
 Failed spans used to count against the service that sent them. In FluxLimit that blamed the app for a paused Redis in five of five runs. In the RE3 development cases it blamed `checkoutservice` for calls to a broken `emailservice`, which cost five answers when told the fault time.
 
-A span whose own child failed is now skipped, because it only passes the failure on. It is not skipped when the same call worked on a retry, which has to start after the failed one ended. A failed call counts against, in this order: the one service that has a child span under it, `peer.service` or the database it names, the same for the call it is part of, the one service where calls of that name to that address go when they work, and the server address. A message that could not be sent counts against the broker. A span that is not a call counts against its own service, as before.
+A span whose own child failed is now skipped, because it only passes the failure on. It is not skipped when the same call worked on a retry, which has to start after the failed one ended. A failed call counts against, in this order: the one service that has a child span under it, `peer.service` or the database it names, the same for the client span it is part of, the one service where calls of that name to that address go when they work, and the server address. A message that could not be sent counts against the broker. A span that is not a call counts against its own service, as before.
 
-Some calls that end in an error are not the callee's failure. A rejected request counts against the caller: HTTP 4xx except 408, 425 and 429, and the gRPC codes for a bad request. gRPC overload (8) and conflict (10) still count against the callee. A call the caller cancelled (gRPC 1) counts against nobody.
+Some calls that end in an error are not the callee's failure. A rejected request counts against the caller: HTTP 4xx except 408, 425 and 429, and the gRPC codes for a bad request. gRPC overload (8) and conflict (10) still count against the callee. A call the caller cancelled (gRPC 1) counts against nobody when something else failed beside it, and against its target when nothing did: it was then given up because it hung.
 
 A failed call makes its target a dependency of the caller when that call is scored, even if the graph has no edge for it.
 
-Failed spans are counted per name and target, for the 200 most frequent pairs, and 20 of each are traced to their origin. When a failed child is outside those pairs, or in a service nobody asked about, its parent's count goes to where the child points. The first version joined every failed span: on three million spans with half of them failed it ran out of memory at 1.2 GB. This one takes 2 to 3 s and at most 190 MB there, also when every failed call has a name of its own.
+Failed spans are counted per name and target, for the 200 most frequent pairs, and 20 of each are traced to their origin. When a failed child is outside those pairs, or in a service nobody asked about, its parent's count goes to where the child points, one step further and no deeper. The first version joined every failed span: on three million spans with half of them failed it ran out of memory at 1.2 GB. This one takes 2 to 3 s and at most 190 MB there, also when every failed call has a name of its own.
 
-This moved up from Phase 3, because Phase 2 could not pass without it. Two reviews found wrong blame in the versions before this one; each case they showed is now a test, or listed below.
+This moved up from Phase 3, because Phase 2 could not pass without it. Three reviews found wrong blame in the versions before this one; each case they showed is now a test, or listed below.
 
 Known limits:
 
@@ -126,7 +126,11 @@ Known limits:
 - A call that fails inside the caller, such as a DNS error or an empty connection pool, still counts against the callee
 - Without `span.kind`, a function that does nothing but call one service looks the same as the call itself, so its own bug counts against that service
 - A failed call the caller had coped with hides a later failure in that caller's own code, unless that code has a span
-- Where one operation has several origins, their counts are estimates from the sample, but the evidence shows them as exact
+- A handler that fails by itself and then cancels its open calls looks the same as one whose call hung. Calls cancelled over HTTP carry no status that says so and count against the callee
+- Two calls in a row to the same target, the first failing and the second working, look like a retry, so the caller is blamed as well
+- With more than 200 failing pairs, such as span names with ids in them, a failure can count against the address of the callee or, without `span.kind`, against the caller
+- Of a service outside the dependency closure, its own failing dependency is not looked for
+- Where one operation has several origins, their counts and first-seen times are estimates from the sample, but the evidence shows them as exact. An origin with under about 5% of the failures can be missed
 - A callee known only by its address, such as a pod IP, is not matched to the service of that name
 
 Rejected: blaming both ends, since the caller then ties with the cause; and weighing failed spans less, which hides the evidence.
