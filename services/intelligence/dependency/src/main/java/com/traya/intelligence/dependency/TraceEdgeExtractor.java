@@ -43,8 +43,10 @@ public final class TraceEdgeExtractor {
         trace.lastSeenMillis = Math.max(trace.lastSeenMillis, tsMillis);
         trace.spansById.put(span.spanId(), new SpanInfo(span.serviceName(), tsMillis, latencyMs(span), isError(span)));
 
-        String dbSystem = span.attributes()
-                .getOrDefault("db.system.name", span.attributes().get("db.system"));
+        String dbSystem = span.attributes().get("db.system.name");
+        if (dbSystem == null || dbSystem.isBlank()) {
+            dbSystem = span.attributes().get("db.system");
+        }
         if (dbSystem != null && !dbSystem.isBlank()) {
             edges.add(new EdgeObservation(
                     span.tenantId(), span.serviceName(), "db:" + dbSystem, tsMillis, latencyMs(span), isError(span)));

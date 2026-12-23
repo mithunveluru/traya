@@ -25,7 +25,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 - Each tick reads the last two minutes of buckets again, counted back from the tenant's newest span. A span later than that counts with the next full read, at most five minutes and one tick on
 - A tenant is read in full on every tick when a service calls more than 100 dependencies or the kept buckets are full, and not at all once its newest span ended before the recent window
 - Span series are named `request.*` for what a service received and `dependency.<peer>.*` for what it called: `rate`, `error_ratio`, `duration.p95`, plus `request.rate_limited_ratio` (HTTP 429)
-- `ClickHouseErrorSpanSource` counts a failure where it began: spans with a failed child are skipped, and a failed call counts against the service called, not the caller; it counts all failed spans but traces only a sample to their origin
+- `ClickHouseErrorSpanSource` counts a failure where it began: spans with a failed child are skipped, and a failed call counts against the service called, not the caller; it counts failed spans per name and target, the 200 most frequent, and traces a sample of each to its origin
 - `SpanSeries` is pure and shares the windowing rules in `RedisSeriesStatsSource.window`
 - A span without a kind counts as a request when it has no parent or no parent in the same service. A parent that ended more than five minutes before the buckets being read is not found
 - Only the 20 busiest dependencies per service are judged

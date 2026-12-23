@@ -187,15 +187,8 @@ class ClickHouseErrorSpanSourceTest {
     @Test
     void aCallThatWorkedOnRetryDoesNotExcuseTheCaller() {
         String server = span("t1", "", "checkout", "POST /", ONSET, "ERROR", SERVER);
-        span(
-                "t1",
-                server,
-                "checkout",
-                "GET /quote",
-                ONSET + 1,
-                "ERROR",
-                Map.of("span.kind", "client", "peer.service", "email"));
-        String retry = span("t1", server, "checkout", "GET /quote", ONSET + 2, "", CLIENT);
+        span("t1", server, "checkout", "GET /quote", ONSET + 1, "ERROR", client("peer.service", "email"));
+        String retry = span("t1", server, "checkout", "GET /quote", ONSET + 2, "", client("peer.service", "email"));
         span("t1", retry, "email", "GET /quote", ONSET + 2, "", SERVER);
 
         assertThat(read())
@@ -243,5 +236,152 @@ class ClickHouseErrorSpanSourceTest {
                 + " FROM numbers(5000)");
 
         assertThat(read()).containsExactly(new ErrorSpanGroup("db:redis", "web", "GET", 5000, ONSET));
+    }
+
+    private static Map<String, String> client(String key, String value) {
+        return Map.of("span.kind", "client", key, value);
+    }
+
+    @Test
+    void aCallNamedLikeOthersCountsAgainstItsOwnAddress() {
+        String healthy = span("t1", "", "web", "GET /cart", ONSET - 5 * MINUTE, "", SERVER);
+        String worked =
+                span("t1", healthy, "web", "GET", ONSET - 5 * MINUTE, "", client("server.address", "email.svc"));
+        span("t1", worked, "email", "GET /p", ONSET - 5 * MINUTE, "", SERVER);
+        String server = span("t2", "", "web", "GET /pay", ONSET, "", SERVER);
+        span("t2", server, "web", "GET", ONSET, "ERROR", client("server.address", "api.bank.test"));
+        span("t2", server, "web", "GET", ONSET + 1, "ERROR", client("server.address", "email.svc"));
+
+        assertThat(read())
+                .containsExactlyInAnyOrder(
+                        new ErrorSpanGroup("api.bank.test", "web", "GET", 1, ONSET),
+                        new ErrorSpanGroup("email", "web", "GET", 1, ONSET + 1));
+    }
+
+    @Test
+    void theRequestInsideAStoreCallCountsAgainstTheStore() {
+        String server = span("t1", "", "web", "GET /search", ONSET, "ERROR", SERVER);
+        String search = span("t1", server, "web", "search", ONSET, "ERROR", client("db.system.name", "elasticsearch"));
+        span("t1", search, "web", "POST", ONSET, "ERROR", client("server.address", "es-1"));
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("db:elasticsearch", "web", "POST", 1, ONSET));
+    }
+
+    @Test
+    void aFailureInAServiceThatWasNotAskedForIsNotLost() {
+        String server = span("t1", "", "web", "GET /", ONSET, "ERROR", SERVER);
+        String call = span("t1", server, "web", "GET", ONSET, "ERROR", client("server.address", "quote.svc"));
+        span("t1", call, "quote", "GET /quote", ONSET, "ERROR", SERVER);
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("quote", "web", "GET /quote", 1, ONSET));
+    }
+
+    @Test
+    void manyDifferentNamesDoNotHideTheCause() {
+        for (String[] row : new String[][] {
+            {"number", "a", "", "concat('GET /r', toString(intDiv(number, 2)))", "map('span.kind', 'server')"},
+            {
+                "number",
+                "b",
+                "a",
+                "concat('SELECT ', toString(number))",
+                "map('span.kind', 'client', 'db.system', 'redis')"
+            }
+        }) {
+            clickhouse.execute("INSERT INTO spans (tenant_id, service_name, service_version, name, ts, duration_ns,"
+                    + " trace_id, span_id, parent_span_id, status_code, attributes, idempotency_key)"
+                    + " SELECT 't', 'web', '', " + row[3] + ", fromUnixTimestamp64Milli(" + ONSET + "), 1,"
+                    + " toString(number), '" + row[1] + "', '" + row[2] + "', 'ERROR', " + row[4]
+                    + ", concat('" + row[1] + "', toString(number)) FROM numbers(600)");
+        }
+
+        assertThat(read()).isNotEmpty().allSatisfy(group -> {
+            assertThat(group.service()).isEqualTo("db:redis");
+            assertThat(group.caller()).isEqualTo("web");
+        });
+    }
+
+    @Test
+    void aCallMadeAtTheSameTimeIsNotARetry() {
+        String server = span("t1", "", "web", "GET /home", ONSET, "ERROR", SERVER);
+        // neither says where it goes, and the second starts before the first is over
+        String failed = span("t1", server, "web", "GET", ONSET + 1, "ERROR", CLIENT);
+        clickhouse.execute("ALTER TABLE spans UPDATE duration_ns = 50000000 WHERE span_id = '" + failed
+                + "' SETTINGS mutations_sync = 1");
+        span("t1", failed, "checkout", "GET /c", ONSET + 1, "ERROR", SERVER);
+        String worked = span("t1", server, "web", "GET", ONSET + 2, "", CLIENT);
+        span("t1", worked, "email", "GET /e", ONSET + 2, "", SERVER);
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("checkout", "GET /c", 1, ONSET + 1));
+    }
+
+    @Test
+    void aLaterCallToAnotherPlaceIsNotARetry() {
+        String server = span("t1", "", "web", "GET /home", ONSET, "ERROR", SERVER);
+        span("t1", server, "web", "GET", ONSET + 1, "ERROR", client("server.address", "bank.test"));
+        span("t1", server, "web", "GET", ONSET + 9, "", client("server.address", "mail.test"));
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("bank.test", "web", "GET", 1, ONSET + 1));
+    }
+
+    @Test
+    void aCallTheCallerCancelledCountsAgainstNobody() {
+        for (Map<String, String> cancelled :
+                List.of(client("rpc.grpc.status_code", "1"), client("rpc.response.status_code", "CANCELLED"))) {
+            empty();
+            String server = span("t1", "", "web", "GET /", ONSET, "ERROR", SERVER);
+            String failed = span("t1", server, "web", "Get", ONSET, "ERROR", client("rpc.grpc.status_code", "13"));
+            span("t1", failed, "checkout", "Get", ONSET, "ERROR", SERVER);
+            String call = span("t1", server, "web", "Mail", ONSET, "ERROR", cancelled);
+            span("t1", call, "email", "Mail", ONSET, "", SERVER);
+
+            assertThat(read()).containsExactly(new ErrorSpanGroup("checkout", "Get", 1, ONSET));
+        }
+    }
+
+    @Test
+    void aRejectionIsReadFromTheCurrentRpcAttributeToo() {
+        String server = span("t1", "", "web", "GET /", ONSET, "", SERVER);
+        String call =
+                span("t1", server, "web", "Mail", ONSET, "ERROR", client("rpc.response.status_code", "NOT_FOUND"));
+        span("t1", call, "email", "Mail", ONSET, "", SERVER);
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("web", "Mail", 1, ONSET));
+    }
+
+    @Test
+    void placesCalledByTheSameNameKeepTheirOwnCountAndStart() {
+        clickhouse.execute("INSERT INTO spans (tenant_id, service_name, service_version, name, ts, duration_ns,"
+                + " trace_id, span_id, parent_span_id, status_code, attributes, idempotency_key)"
+                + " SELECT 't', 'web', '', 'GET', fromUnixTimestamp64Milli(" + ONSET + " + number * 12), 1,"
+                + " toString(number), 'a', 'b', 'ERROR', map('span.kind', 'client', 'server.address',"
+                + " if(number % 10 = 0, 'bank.test', 'mail.test')), toString(number) FROM numbers(10000)");
+
+        assertThat(read())
+                .containsExactlyInAnyOrder(
+                        new ErrorSpanGroup("bank.test", "web", "GET", 1000, ONSET),
+                        new ErrorSpanGroup("mail.test", "web", "GET", 9000, ONSET + 12));
+    }
+
+    @Test
+    void aCallThatFailsJustAfterTheWindowStillExplainsItsParent() {
+        long end = ONSET + 2 * MINUTE;
+        String server = span("t1", "", "web", "GET /", end - 1000, "ERROR", SERVER);
+        span("t1", server, "web", "EVAL", end + 500, "ERROR", client("db.system", "redis"));
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("db:redis", "web", "EVAL", 1, end - 1000));
+    }
+
+    @Test
+    void repeatedRowsAndOtherTenantsDoNotCount() {
+        for (int copy = 0; copy < 3; copy++) {
+            clickhouse.execute("INSERT INTO spans (tenant_id, service_name, service_version, name, ts, duration_ns,"
+                    + " trace_id, span_id, parent_span_id, status_code, attributes, idempotency_key)"
+                    + " SELECT if(number < 100, 't', 'other'), 'web', '', 'GET', fromUnixTimestamp64Milli(" + ONSET
+                    + "), 1, toString(number % 100), 'a', 'b', 'ERROR', map('span.kind', 'client', 'db.system',"
+                    + " 'redis'), toString(number) FROM numbers(200)");
+        }
+
+        assertThat(read()).containsExactly(new ErrorSpanGroup("db:redis", "web", "GET", 100, ONSET));
     }
 }

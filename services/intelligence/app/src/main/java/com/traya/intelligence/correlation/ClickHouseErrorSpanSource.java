@@ -1,9 +1,10 @@
 package com.traya.intelligence.correlation;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,14 +19,17 @@ import org.springframework.stereotype.Component;
  * Failed spans in the blast window, counted where the failure began: a span whose own child failed is only passing it
  * on, and a failed call counts against the service that was called.
  *
- * <p>Every failed span is counted, but only a sample of each name is traced to its origin, so an outage in which most
- * requests fail costs no more than a small one.
+ * <p>Failed spans are counted per operation, which is a name and where it goes. Of each operation only a sample is
+ * traced to its origin, so an outage in which most requests fail costs no more than a small one.
  */
 @Component
 class ClickHouseErrorSpanSource implements ErrorSpanSource {
 
-    private static final int SAMPLE = 50;
-    private static final int MAX_NAMES = 40;
+    // together they keep a list of span ids below the 256 KiB ClickHouse allows a query
+    private static final int SAMPLE = 20;
+    private static final int MAX_OPERATIONS = 200;
+    /** How far past the window the parents and children of its spans are looked for. */
+    private static final long REACH_MILLIS = 5 * 60_000;
 
     // epoch millis both ways: the jdbc driver mangles Timestamp params and re-interprets UTC wall time
     private static final String IN_WINDOW = " tenant_id = :tenant AND ts BETWEEN fromUnixTimestamp64Milli(:from)"
@@ -34,61 +38,83 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
 
     private static final String SPAN = "cityHash64(trace_id, span_id)";
     private static final String PARENT = "cityHash64(trace_id, parent_span_id)";
+    private static final String KIND = "lower(attributes['span.kind'])";
+    // databases under the names the dependency graph uses
+    private static final String PEER = "multiIf(attributes['peer.service'] != '', attributes['peer.service'],"
+            + " attributes['db.system.name'] != '', concat('db:', attributes['db.system.name']),"
+            + " attributes['db.system'] != '', concat('db:', attributes['db.system']), '')";
+    private static final String ADDRESS = "coalesce(nullIf(attributes['messaging.system'], ''),"
+            + " nullIf(attributes['server.address'], ''), attributes['net.peer.name'])";
     private static final String HTTP_STATUS = "toUInt16OrZero(coalesce(nullIf(attributes['http.response.status_code'],"
             + " ''), attributes['http.status_code']))";
+    private static final String GRPC_STATUS =
+            "coalesce(nullIf(attributes['rpc.response.status_code'], ''), attributes['rpc.grpc.status_code'])";
+    /**
+     * The callee answered and found fault with the request. Overload (429, RESOURCE_EXHAUSTED) and conflicts it could
+     * not settle (ABORTED) are left out: those count against the callee.
+     */
+    private static final String REJECTED = "(" + HTTP_STATUS + " BETWEEN 400 AND 499 AND " + HTTP_STATUS
+            + " NOT IN (408, 425, 429)) OR " + GRPC_STATUS + " IN ('3', '5', '6', '7', '9', '11', '16',"
+            + " 'INVALID_ARGUMENT', 'NOT_FOUND', 'ALREADY_EXISTS', 'PERMISSION_DENIED', 'FAILED_PRECONDITION',"
+            + " 'OUT_OF_RANGE', 'UNAUTHENTICATED')";
+    /** A call its caller cancelled is an error in the span, but nobody's failure. */
+    private static final String FAILED = "(status_code = 'ERROR' AND " + GRPC_STATUS + " NOT IN ('1', 'CANCELLED'))";
 
-    private static final String FAILED = "SELECT service_name, name, total, first_seen, s.1 AS id, s.2 AS parent,"
-            + " s.3 AS kind, s.4 AS peer, s.5 AS address, s.6 AS rejected, s.7 AS at FROM ("
-            + "SELECT service_name, name, count() AS total, toUnixTimestamp64Milli(min(ts)) AS first_seen,"
-            + " groupArraySample(" + SAMPLE + ", 1)((" + SPAN + ", " + PARENT + ", lower(attributes['span.kind']),"
-            // the names the dependency graph uses
-            + " multiIf(attributes['peer.service'] != '', attributes['peer.service'],"
-            + " attributes['db.system.name'] != '', concat('db:', attributes['db.system.name']),"
-            + " attributes['db.system'] != '', concat('db:', attributes['db.system']), ''),"
-            + " coalesce(nullIf(attributes['messaging.system'], ''), nullIf(attributes['server.address'], ''),"
-            + " attributes['net.peer.name']),"
-            // the callee answered and found fault with the request; the gRPC codes are those a server does not count
-            // as its own error
-            + " (" + HTTP_STATUS + " BETWEEN 400 AND 499 AND " + HTTP_STATUS + " NOT IN (408, 425, 429))"
-            + " OR attributes['rpc.grpc.status_code'] IN ('3', '5', '6', '7', '9', '11', '16'),"
-            + " toUnixTimestamp64Milli(ts))) AS sample"
-            + " FROM spans FINAL WHERE" + IN_WINDOW + " AND status_code = 'ERROR' AND service_name IN (:services)"
-            + " GROUP BY service_name, name ORDER BY total DESC, service_name, name LIMIT " + MAX_NAMES
-            + ") ARRAY JOIN sample AS s" + LIMITS;
+    private static final String OPERATION =
+            "service_name, name, " + KIND + " AS kind, " + PEER + " AS peer, " + ADDRESS + " AS address";
 
-    private static final String HEALTHY = "SELECT service_name, name, arrayJoin(groupArraySample(" + SAMPLE + ", 1)("
-            + SPAN + ")) AS id FROM spans WHERE" + IN_WINDOW + " AND status_code != 'ERROR'"
-            + " AND service_name IN (:services) AND name IN (:names) GROUP BY service_name, name" + LIMITS;
+    private static final String FAILURES =
+            "SELECT service_name, name, kind, peer, address, rejected, total, first_seen,"
+                    + " s.1 AS id, s.2 AS parent, s.3 AS at FROM (SELECT " + OPERATION + ", " + REJECTED
+                    + " AS rejected, count() AS total,"
+                    + " toUnixTimestamp64Milli(min(ts)) AS first_seen, groupArraySample(" + SAMPLE + ", 1)((" + SPAN
+                    + ", "
+                    + PARENT + ", toUnixTimestamp64Milli(ts))) AS sample FROM spans FINAL WHERE" + IN_WINDOW + " AND "
+                    + FAILED
+                    + " AND service_name IN (:services)"
+                    + " GROUP BY service_name, name, kind, peer, address, rejected"
+                    + " ORDER BY total DESC, service_name, name, address"
+                    + " LIMIT " + MAX_OPERATIONS + ") ARRAY JOIN sample AS s" + LIMITS;
 
-    private record Failed(
-            String service,
-            String name,
-            long total,
-            long firstSeen,
-            String id,
-            String parent,
-            String kind,
-            String peer,
-            String address,
-            boolean rejected,
-            long at) {
+    private static final String HEALTHY = "SELECT service_name, name, address, arrayJoin(sample) AS id FROM ("
+            + "SELECT service_name, name, " + ADDRESS + " AS address, count() AS total, groupArraySample(" + SAMPLE
+            + ", 1)(" + SPAN + ") AS sample FROM spans WHERE" + IN_WINDOW + " AND status_code != 'ERROR'"
+            + " AND service_name IN (:services) AND name IN (:names) GROUP BY service_name, name, address"
+            + " ORDER BY total DESC LIMIT " + MAX_OPERATIONS + ")" + LIMITS;
 
-        boolean isCall(Map<String, String> parents) {
-            // a span without a kind is a call if it names a peer or was made from inside its own service
-            return kind.equals("client") || kind.isEmpty() && (!peer.isEmpty() || service.equals(parents.get(parent)));
+    /** The spans of one name that go to one place. */
+    private record Operation(String service, String name, String kind, String peer, String address, boolean rejected) {
+
+        static Operation of(ResultSet rs) throws SQLException {
+            return new Operation(
+                    rs.getString("service_name"),
+                    rs.getString("name"),
+                    rs.getString("kind"),
+                    rs.getString("peer"),
+                    rs.getString("address"),
+                    rs.getInt("rejected") == 1);
         }
 
-        Operation operation() {
-            return new Operation(service, name);
+        Route route() {
+            return new Route(service, name, address);
         }
     }
 
-    private record Operation(String service, String name) {}
+    private record Failure(Operation operation, long total, long firstSeen, String id, String parent, long at) {}
 
-    /** The spans of one name directly under a span; {@code failed} if the last of them did. */
-    private record Children(String service, boolean failed) {}
+    private record Route(String service, String name, String address) {}
 
-    private record Origin(String service, String caller) {}
+    /** The spans of one operation directly under a span; {@code failed} unless they worked when tried again. */
+    private record Children(Operation operation, boolean failed) {}
+
+    private record Parent(String service, String peer) {}
+
+    private record Origin(String service, String caller, String name) {}
+
+    private static final class Tally {
+        private double count;
+        private long firstSeen = Long.MAX_VALUE;
+    }
 
     private final NamedParameterJdbcTemplate clickhouse;
 
@@ -102,166 +128,213 @@ class ClickHouseErrorSpanSource implements ErrorSpanSource {
             return List.of();
         }
         Map<String, Object> window = Map.of("tenant", tenantId, "from", fromMillis, "to", toMillis);
-        List<Failed> sample = failed(window, services);
+        Map<String, Object> around =
+                Map.of("tenant", tenantId, "from", fromMillis - REACH_MILLIS, "to", toMillis + REACH_MILLIS);
+        List<Failure> sample = failures(window, services);
         Map<String, List<Children>> children =
-                children(window, sample.stream().map(Failed::id).toList());
-        Map<String, String> parents = parents(window, sample);
-        Map<Operation, String> usual = usualCallees(window, sample);
+                children(around, sample.stream().map(Failure::id).toList());
+        Map<String, Parent> parents = parents(around, sample);
+        Map<Route, String> usual = usualCallees(window, around, sample);
 
-        Map<Operation, Map<Origin, List<Failed>>> origins = new LinkedHashMap<>();
-        for (Failed span : sample) {
-            Map<Origin, List<Failed>> found = origins.computeIfAbsent(span.operation(), o -> new LinkedHashMap<>());
-            List<Children> under = children.getOrDefault(span.id(), List.of());
-            // a failed child that was retried with success does not explain why its parent failed
-            if (under.stream().noneMatch(Children::failed)) {
-                String callee = callee(span, under, parents, usual);
-                Origin origin = callee.isEmpty() || callee.equals(span.service())
-                        ? new Origin(span.service(), "")
-                        : new Origin(callee, span.service());
-                found.computeIfAbsent(origin, o -> new ArrayList<>()).add(span);
+        Map<Operation, List<Failure>> operations = sample.stream()
+                .collect(Collectors.groupingBy(Failure::operation, LinkedHashMap::new, Collectors.toList()));
+        Map<Origin, Tally> tallies = new LinkedHashMap<>();
+        operations.forEach((operation, failures) -> {
+            Map<Origin, List<Failure>> origins = new LinkedHashMap<>();
+            for (Failure failure : failures) {
+                List<Children> under = children.getOrDefault(failure.id(), List.of());
+                origins(failure, under, operations.keySet(), parents, usual)
+                        .forEach(o -> origins.computeIfAbsent(o, k -> new ArrayList<>())
+                                .add(failure));
             }
-        }
+            origins.forEach((origin, traced) -> {
+                Failure any = traced.get(0);
+                Tally tally = tallies.computeIfAbsent(origin, o -> new Tally());
+                tally.count += (double) any.total() * traced.size() / failures.size();
+                long firstSeen = traced.size() == failures.size()
+                        ? any.firstSeen()
+                        : traced.stream().mapToLong(Failure::at).min().orElseThrow();
+                tally.firstSeen = Math.min(tally.firstSeen, firstSeen);
+            });
+        });
+        return tallies.entrySet().stream()
+                .map(e -> new ErrorSpanGroup(
+                        e.getKey().service(),
+                        e.getKey().caller(),
+                        e.getKey().name(),
+                        Math.max(1, Math.round(e.getValue().count)),
+                        e.getValue().firstSeen))
+                .toList();
+    }
 
-        Map<Operation, Long> sampled =
-                sample.stream().collect(Collectors.groupingBy(Failed::operation, Collectors.counting()));
-        List<ErrorSpanGroup> groups = new ArrayList<>();
-        origins.forEach((operation, found) -> found.forEach((origin, spans) -> {
-            Failed any = spans.get(0);
-            boolean all = spans.size() == sampled.get(operation);
-            groups.add(new ErrorSpanGroup(
-                    origin.service(),
-                    origin.caller(),
-                    operation.name(),
-                    Math.round((double) any.total() * spans.size() / sampled.get(operation)),
-                    all
-                            ? any.firstSeen()
-                            : spans.stream().mapToLong(Failed::at).min().orElseThrow()));
-        }));
-        return groups;
+    /** Where a failure began, empty when that is counted by the failures below it. */
+    private static Set<Origin> origins(
+            Failure failure,
+            List<Children> under,
+            Set<Operation> counted,
+            Map<String, Parent> parents,
+            Map<Route, String> usual) {
+        Operation operation = failure.operation();
+        List<Operation> failedBelow =
+                under.stream().filter(Children::failed).map(Children::operation).toList();
+        if (failedBelow.isEmpty()) {
+            return Set.of(origin(operation, callee(failure, under, parents, usual), operation.service()));
+        }
+        // of a service that was not asked for, or past the limit: nothing else would count these
+        return failedBelow.stream()
+                .filter(child -> !counted.contains(child))
+                .map(child -> child.service().equals(operation.service())
+                        ? origin(child, named(child), child.service())
+                        : origin(child, child.service(), operation.service()))
+                .collect(Collectors.toSet());
+    }
+
+    private static Origin origin(Operation operation, String callee, String caller) {
+        return callee.isEmpty() || callee.equals(caller)
+                ? new Origin(caller, "", operation.name())
+                : new Origin(callee, caller, operation.name());
+    }
+
+    /** What a call says about where it goes. */
+    private static String named(Operation call) {
+        boolean outgoing = call.kind().equals("client") || call.kind().equals("producer");
+        if (call.rejected() || !outgoing && !call.kind().isEmpty()) {
+            return "";
+        }
+        return call.peer().isEmpty() && outgoing ? call.address() : call.peer();
     }
 
     /** The service a failed call was meant for, empty when the span failed on its own. */
     private static String callee(
-            Failed span, List<Children> under, Map<String, String> parents, Map<Operation, String> usual) {
-        if (span.rejected()) {
-            return "";
+            Failure failure, List<Children> under, Map<String, Parent> parents, Map<Route, String> usual) {
+        Operation operation = failure.operation();
+        // the broker did not take the message; whoever would have read it has no part in that
+        if (operation.rejected() || operation.kind().equals("producer")) {
+            return named(operation);
         }
-        if (span.kind().equals("producer")) {
-            // the broker did not take the message; whoever would have read it has no part in that
-            return span.peer().isEmpty() ? span.address() : span.peer();
-        }
-        if (!span.isCall(parents)) {
+        Parent parent = parents.get(failure.parent());
+        boolean inside = parent != null && parent.service().equals(operation.service());
+        // a span without a kind is a call if it names a peer or was made from inside its own service
+        boolean call = operation.kind().equals("client")
+                || operation.kind().isEmpty() && (!operation.peer().isEmpty() || inside);
+        if (!call) {
             return "";
         }
         if (!under.isEmpty()) {
-            String answered = onlyCallee(span, under);
-            if (!answered.isEmpty() || span.kind().isEmpty()) {
+            String answered = onlyCallee(operation, under);
+            if (!answered.isEmpty() || operation.kind().isEmpty()) {
                 return answered;
             }
         }
-        if (!span.peer().isEmpty()) {
-            return span.peer();
+        if (!operation.peer().isEmpty()) {
+            return operation.peer();
         }
-        String usually = usual.getOrDefault(span.operation(), "");
-        return usually.isEmpty() && span.kind().equals("client") ? span.address() : usually;
+        // the HTTP request inside the call of a database client
+        if (inside && !parent.peer().isEmpty()) {
+            return parent.peer();
+        }
+        String usually = usual.getOrDefault(operation.route(), "");
+        return usually.isEmpty() ? named(operation) : usually;
     }
 
     /**
      * The one other service directly below, empty when there are several. Below a span without a kind there may be
      * nothing else: one that also has work of its own is not just a call.
      */
-    private static String onlyCallee(Failed span, Collection<Children> under) {
-        Set<String> services = under.stream().map(Children::service).collect(Collectors.toCollection(HashSet::new));
-        boolean ownWork = services.remove(span.service());
-        return services.size() != 1 || ownWork && span.kind().isEmpty()
+    private static String onlyCallee(Operation operation, Collection<Children> under) {
+        Set<String> services = under.stream().map(c -> c.operation().service()).collect(Collectors.toSet());
+        boolean ownWork = services.remove(operation.service());
+        return services.size() != 1 || ownWork && operation.kind().isEmpty()
                 ? ""
                 : services.iterator().next();
     }
 
-    private List<Failed> failed(Map<String, Object> window, Set<String> services) {
+    private List<Failure> failures(Map<String, Object> window, Set<String> services) {
         Map<String, Object> params = new HashMap<>(window);
         params.put("services", services);
         return clickhouse.query(
-                FAILED,
+                FAILURES,
                 params,
-                (rs, rowNum) -> new Failed(
-                        rs.getString("service_name"),
-                        rs.getString("name"),
+                (rs, rowNum) -> new Failure(
+                        Operation.of(rs),
                         rs.getLong("total"),
                         rs.getLong("first_seen"),
                         rs.getString("id"),
                         rs.getString("parent"),
-                        rs.getString("kind"),
-                        rs.getString("peer"),
-                        rs.getString("address"),
-                        rs.getInt("rejected") == 1,
                         rs.getLong("at")));
     }
 
-    private Map<String, List<Children>> children(Map<String, Object> window, Collection<String> ids) {
+    private Map<String, List<Children>> children(Map<String, Object> around, Collection<String> ids) {
         Map<String, List<Children>> children = new HashMap<>();
         if (!ids.isEmpty()) {
             clickhouse.query(
-                    "SELECT " + PARENT + " AS parent, service_name, name,"
-                            + " argMax(status_code, ts) = 'ERROR' AS failed FROM spans WHERE" + IN_WINDOW + " AND "
-                            + PARENT + " IN (" + String.join(",", ids) + ")"
+                    "SELECT " + PARENT + " AS parent, " + OPERATION + ", "
+                            + "maxIf(" + REJECTED + ", " + FAILED + ") AS rejected, countIf(" + FAILED + ") > 0"
+                            // tried again only if it started once the failure was over
+                            + " AND maxIf(toUnixTimestamp64Nano(ts), NOT " + FAILED
+                            + ") < maxIf(toUnixTimestamp64Nano(ts) + duration_ns, " + FAILED + ") AS failed"
+                            + " FROM spans WHERE" + IN_WINDOW + " AND " + PARENT + " IN (" + String.join(",", ids) + ")"
                             // reads a message later and on its own account
-                            + " AND lower(attributes['span.kind']) != 'consumer'"
-                            + " GROUP BY parent, service_name, name" + LIMITS,
-                    window,
+                            + " AND kind != 'consumer' GROUP BY parent, service_name, name, kind, peer, address"
+                            + LIMITS,
+                    around,
                     rs -> {
                         children.computeIfAbsent(rs.getString("parent"), p -> new ArrayList<>())
-                                .add(new Children(rs.getString("service_name"), rs.getInt("failed") == 1));
+                                .add(new Children(Operation.of(rs), rs.getInt("failed") == 1));
                     });
         }
         return children;
     }
 
-    /** The service of each parent, only looked up for spans that do not say what kind they are. */
-    private Map<String, String> parents(Map<String, Object> window, List<Failed> sample) {
-        Map<String, String> parents = new HashMap<>();
+    private Map<String, Parent> parents(Map<String, Object> around, List<Failure> sample) {
+        Map<String, Parent> parents = new HashMap<>();
         Set<String> ids = sample.stream()
-                .filter(span -> span.kind().isEmpty())
-                .map(Failed::parent)
+                .filter(f -> f.operation().peer().isEmpty()
+                        && (f.operation().kind().equals("client")
+                                || f.operation().kind().isEmpty()))
+                .map(Failure::parent)
                 .collect(Collectors.toSet());
         if (!ids.isEmpty()) {
             clickhouse.query(
-                    "SELECT " + SPAN + " AS id, any(service_name) AS service FROM spans WHERE" + IN_WINDOW + " AND "
-                            + SPAN + " IN (" + String.join(",", ids) + ") GROUP BY id" + LIMITS,
-                    window,
+                    "SELECT " + SPAN + " AS id, any(service_name) AS service, any(" + PEER
+                            + ") AS peer FROM spans WHERE" + IN_WINDOW + " AND " + SPAN + " IN ("
+                            + String.join(",", ids) + ") GROUP BY id" + LIMITS,
+                    around,
                     rs -> {
-                        parents.put(rs.getString("id"), rs.getString("service"));
+                        parents.put(rs.getString("id"), new Parent(rs.getString("service"), rs.getString("peer")));
                     });
         }
         return parents;
     }
 
-    /** Where calls of the same name go when they work, for a callee too broken to send a span. */
-    private Map<Operation, String> usualCallees(Map<String, Object> window, List<Failed> sample) {
-        Map<Operation, Failed> wanted = sample.stream()
-                .filter(span -> span.peer().isEmpty()
-                        && (span.kind().equals("client") || span.kind().isEmpty()))
-                .collect(Collectors.toMap(Failed::operation, span -> span, (a, b) -> a));
+    /** Where calls of the same name to the same address go when they work, for a callee too broken to send a span. */
+    private Map<Route, String> usualCallees(
+            Map<String, Object> window, Map<String, Object> around, List<Failure> sample) {
+        Map<Route, Operation> wanted = sample.stream()
+                .map(Failure::operation)
+                .filter(o -> o.peer().isEmpty()
+                        && (o.kind().equals("client") || o.kind().isEmpty()))
+                .collect(Collectors.toMap(Operation::route, o -> o, (a, b) -> a));
         if (wanted.isEmpty()) {
             return Map.of();
         }
         Map<String, Object> params = new HashMap<>(window);
-        params.put("services", wanted.keySet().stream().map(Operation::service).collect(Collectors.toSet()));
-        params.put("names", wanted.keySet().stream().map(Operation::name).collect(Collectors.toSet()));
-        Map<Operation, List<String>> healthy = new HashMap<>();
+        params.put("services", wanted.keySet().stream().map(Route::service).collect(Collectors.toSet()));
+        params.put("names", wanted.keySet().stream().map(Route::name).collect(Collectors.toSet()));
+        Map<Route, List<String>> healthy = new HashMap<>();
         clickhouse.query(HEALTHY, params, rs -> {
-            Operation operation = new Operation(rs.getString("service_name"), rs.getString("name"));
-            if (wanted.containsKey(operation)) {
-                healthy.computeIfAbsent(operation, o -> new ArrayList<>()).add(rs.getString("id"));
+            Route route = new Route(rs.getString("service_name"), rs.getString("name"), rs.getString("address"));
+            if (wanted.containsKey(route)) {
+                healthy.computeIfAbsent(route, r -> new ArrayList<>()).add(rs.getString("id"));
             }
         });
         Map<String, List<Children>> children =
-                children(window, healthy.values().stream().flatMap(List::stream).toList());
-        Map<Operation, String> usual = new HashMap<>();
-        healthy.forEach((operation, ids) -> usual.put(
-                operation,
+                children(around, healthy.values().stream().flatMap(List::stream).toList());
+        Map<Route, String> usual = new HashMap<>();
+        healthy.forEach((route, ids) -> usual.put(
+                route,
                 onlyCallee(
-                        wanted.get(operation),
+                        wanted.get(route),
                         ids.stream()
                                 .flatMap(id -> children.getOrDefault(id, List.of()).stream())
                                 .toList())));
