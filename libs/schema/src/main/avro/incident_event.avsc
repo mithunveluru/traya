@@ -11,7 +11,9 @@
       "type": {
         "type": "enum",
         "name": "IncidentEventKind",
-        "symbols": ["OPENED", "UPDATED", "ANALYZED", "RESOLVED"]
+        "doc": "default keeps a reader on an older schema from failing on a symbol it has not seen",
+        "symbols": ["OPENED", "UPDATED", "ANALYZED", "RESOLVED", "ACKNOWLEDGED", "REOPENED"],
+        "default": "UPDATED"
       }
     },
     { "name": "occurred_at_epoch_millis", "type": "long" },
