@@ -133,7 +133,7 @@ public class IncidentService {
 
     /**
      * Keeps a still-firing series from ageing out of the sweep. False when no incident holds it any more. The status of
-     * the incident is left out on purpose: one closed by hand keeps its firing series, so it does not come straight back.
+     * the incident is left out on purpose: one closed by hand keeps its firing series, so it does not come right back.
      */
     public boolean touchFiring(String tenantId, String service, String metric) {
         int held = jdbc.update(
