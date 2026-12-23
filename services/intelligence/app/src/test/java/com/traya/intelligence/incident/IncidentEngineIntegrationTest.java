@@ -122,6 +122,25 @@ class IncidentEngineIntegrationTest {
                 .isEqualTo(1);
     }
 
+    // half a resolve is worse than none: no later sweep looks at a resolved incident again
+    @Test
+    void anIncidentIsNotResolvedWhenItsTimelineCannotBeWritten() {
+        seedOpenIncident("inc_half", "tnt_sweep:svc:half", 6.0, 10 * 60_000);
+        jdbc.execute("ALTER TABLE incident_events ADD CONSTRAINT refuse_half"
+                + " CHECK (incident_id <> 'inc_half' OR event_type <> 'resolve')");
+        try {
+            incidents.sweepStaleFiringSeries();
+
+            assertThat(statusOf("inc_half")).isEqualTo("open");
+        } finally {
+            jdbc.execute("ALTER TABLE incident_events DROP CONSTRAINT refuse_half");
+        }
+
+        incidents.sweepStaleFiringSeries();
+
+        assertThat(statusOf("inc_half")).isEqualTo("resolved");
+    }
+
     // a previous sweep settled the series then died before resolving; nothing else revisits it
     @Test
     void anIncidentWhoseSeriesWereAlreadySettledIsStillResolved() {
