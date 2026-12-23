@@ -87,3 +87,7 @@ A change just after the onset used to score a flat 0.1. It now fades over the se
 The engine version is `rca-1.1.0`, since rankings change.
 
 Rejected: starting at the onset instead of 90 s before it. It does nearly as well when the onset is exact, but a detected onset is late.
+
+## D13 The FluxLimit scenario warms up for seven minutes
+
+It used to send 70 s of healthy traffic before the fault. D10 needs five minutes of history, so the detector could not react however clear the fault: 0 of 5 again, with no incident. On development cases, judging after 60 s instead of 300 s raises false alarms from 1.4 to 9.4 an hour in the offline comparison, so the rule stays and the scenario got longer. The fault, the load and the telemetry are unchanged. A fault in the first five minutes of a service's life is missed; that is a known limit.
