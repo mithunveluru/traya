@@ -130,7 +130,10 @@ public final class DefaultCorrelationEngine implements CorrelationEngine {
             candidates.add(new Candidate(
                     Candidate.Type.TRACE,
                     group.service(),
-                    group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'",
+                    group.caller().isEmpty()
+                            ? group.errorCount() + " error spans in " + group.service() + " '" + group.spanName() + "'"
+                            : group.errorCount() + " failed '" + group.spanName() + "' calls on " + group.service()
+                                    + " from " + group.caller(),
                     group.firstSeenMillis(),
                     // error volume as a damped strength proxy: localization evidence
                     // corroborates, it must not outweigh strong statistical signals

@@ -105,3 +105,15 @@ More HTTP requests are not an alarm, the same as for request rates from spans (D
 Rejected: one sorted set per series (292 KB against 64 KB for 35 minutes at one second), one overflow series past the cap (it mixes unrelated values again), and converting in the gateway (it would need the point before).
 
 Known limits: pods told apart only by resource attributes share a series, a series first seen during a fault has no baseline, and Prometheus remote-write counters carry no type and are still read as levels.
+
+## D15 A failed call counts against the service that was called
+
+Failed spans used to count against the service that sent them. In FluxLimit that blamed the app for a paused Redis in five of five runs. In the RE3 development cases it blamed `checkoutservice` for calls to a broken `emailservice`, which cost five answers when told the fault time.
+
+A span whose own child failed is now skipped, because it only passes the failure on. A failed call counts against, in this order: the service that has a child span under it, `peer.service` or the database it names, the one service where calls of that name go when they work, and the server address. A span that is not a call counts against its own service, as before.
+
+This moved up from Phase 3, because Phase 2 could not pass without it.
+
+Known limits: a caller that sends bad requests is not blamed for the errors it gets back, and a callee that sent no spans and is not named in the call is only found if the same call worked within the lookback.
+
+Rejected: blaming both ends, since the caller then ties with the cause; and weighing failed spans less, which hides the evidence.

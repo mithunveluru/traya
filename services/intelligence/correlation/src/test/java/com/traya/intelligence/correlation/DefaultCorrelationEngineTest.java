@@ -65,6 +65,19 @@ class DefaultCorrelationEngineTest {
     }
 
     @Test
+    void aFailedCallNamesWhatWasCalledAndWhoCalledIt() {
+        ErrorSpanSource calls = (tenant, services, from, to) ->
+                List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "checkout", "Charge", 12, ONSET - 30_000));
+
+        CorrelationResult result = engine(CHANGES, SERIES, calls).correlate(SYMPTOM);
+
+        assertThat(result.candidates()).anySatisfy(c -> {
+            assertThat(c.candidate().service()).isEqualTo("payment");
+            assertThat(c.candidate().description()).isEqualTo("12 failed 'Charge' calls on payment from checkout");
+        });
+    }
+
+    @Test
     void cpuNormalAppearsAsNegativeEvidence() {
         CorrelationResult result = engine(CHANGES, SERIES, SPANS).correlate(SYMPTOM);
         assertThat(result.negativeEvidence()).hasSize(1);

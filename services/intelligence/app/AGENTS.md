@@ -22,6 +22,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 - Thread sleeps, Kafka polls, retry backoff and token expiry stay on real time
 - Detection judges Redis metric windows first, then series `ClickHouseSpanSeriesSource` derives from `spans` on every tick; it keeps no state, so replayed or late spans are counted right
 - Span series are named `request.*` for what a service received and `dependency.<peer>.*` for what it called: `rate`, `error_ratio`, `duration.p95`, plus `request.rate_limited_ratio` (HTTP 429)
+- `ClickHouseErrorSpanSource` counts a failure where it began: spans with a failed child are skipped, and a failed call counts against the service called, not the caller
 - `SpanSeries` is pure and shares the windowing rules in `RedisSeriesStatsSource.window`
 - A span without a kind counts as a request when it has no parent or no parent in the same service
 - Only the 20 busiest dependencies per service are judged

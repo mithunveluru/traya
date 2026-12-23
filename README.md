@@ -288,7 +288,8 @@ when the alert fired — correlation searches backward from there.
 ### Scoring
 
 Candidates in the blast window — change events, anomalous metrics, errored
-spans — are scored with four weighted terms:
+spans — are scored with four weighted terms. A failed call counts against the
+service that was called, even one that sends no telemetry of its own:
 
 ```
 score = w_t·Temporal(Δt) + w_g·Topological + w_s·Strength(z) + w_d·Directionality
