@@ -151,3 +151,17 @@ An offline comparison on all 375 development cases, metrics only:
 | 15 min | 1.4 | 97.3% | 67.5% |
 
 The differences are small. Ten minutes is a middle, not a clear winner. Slow series still reach back up to 30 minutes for their ten samples. Root-cause analysis keeps its own 15 minutes, because ten made no difference where a service graph exists.
+
+## D18 A silent series is not a healthy one
+
+A firing attribute set that stopped reporting used to be forgotten at once: the recovery of another set closed the incident, and when the silent set came back still broken nothing was reported. It now counts as firing for as long as the stale sweep allows, five minutes. A series that still fires when no incident holds it breaches again, with its first onset. An incident closed by hand in the database stays closed until the series recovers or goes silent.
+
+What is left of a resource (free, idle, available) has its own rules, worse when it falls. The count of any histogram is traffic, known from its type and not from its name.
+
+Window chunks in memory are dropped once past retention and bounded at about 200 MB by estimated size, not by sample count. Before, they grew until the service ran out of memory.
+
+Known limits:
+
+- The benchmark recordings have no free, idle or available metrics, so nothing here shows how often those rules raise false alarms. An idle count also falls when a pool is merely busy
+- A fall in the count of any histogram is a breach, also where less is better, such as how often a request waited for a connection
+- A state kept as an attribute (`system.memory.usage{state=free}`) is still judged by the metric name, and names such as `free_memory_bytes` match none of the new rules
