@@ -179,7 +179,7 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 
 **Responsibilities:** decide "this is an incident," classify severity, and group related signals/services into one incident (kill alert storms).
 
-- **Detection:** rule-based (high-precision, human-authored YAML rules with `FOR` sustain clauses) **+** robust statistics (median+MAD baselines, robust z-score, EWMA trend, seasonality guard). No ML on day one.
+- **Detection:** rule-based (high-precision, human-authored YAML rules with `FOR` sustain clauses) **+** robust statistics (robust z-score against a sliding baseline, scaled by its MAD, its 5th to 95th percentile spread or 5% of its median, whichever is widest). Each rule names the direction that is worse. No trend rule and no seasonality model (ADR-9). No ML on day one.
 - **Severity:** from signal magnitude × blast radius (how many services/SLOs affected).
 - **Grouping / de-dup:** a service already `open` attaches new signals rather than spawning duplicates; correlated cross-service incidents in a window collapse into one incident with multiple affected services (roles: source/victim).
 
@@ -443,5 +443,6 @@ Ordered by when the prerequisites (mainly a labelled-incident corpus) exist:
 | ADR-6 | Confidence = heuristic, calibrate via feedback | honesty preserves trust; fake probabilities destroy it |
 | ADR-7 | Onset via change-point, not alert time | the true story starts before the alert |
 | ADR-8 | Prometheus/Grafana for meta-observability only | can't rely on a down system to report itself down |
+| ADR-9 | Direction, spread and minimum history in the baseline; no EWMA trend | improvements, bursts and tiny moves opened most false incidents on recorded data; see `docs/decisions.md` D10 |
 
 *End of ARCHITECTURE.md*

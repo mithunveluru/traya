@@ -1,6 +1,7 @@
 package com.traya.intelligence.detection;
 
 import java.util.Optional;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * Per-series detector state machine: NORMAL → SUSPECTED (breach seen, FOR
@@ -9,11 +10,6 @@ import java.util.Optional;
  */
 public final class SeriesState {
 
-    /** EWMA trend: fast/slow divergence catches degradation that creeps under the z threshold. */
-    static final double TREND_RATIO = 1.5;
-
-    private static final double FAST_ALPHA = 0.3;
-    private static final double SLOW_ALPHA = 0.05;
     // ponytail: persistent elevation means the world changed, not an anomaly —
     // stop firing and let the sliding baseline absorb it; real seasonality
     // models need clickhouse rollups (future evolution)
@@ -33,26 +29,26 @@ public final class SeriesState {
 
     private Phase phase = Phase.NORMAL;
     private long firstBreachMillis;
-    private double ewmaFast;
-    private double ewmaSlow;
+    private DoubleUnaryOperator baselineBeforeBreach;
 
     public Phase phase() {
         return phase;
     }
 
-    public Optional<Transition> update(double z, double recentMedian, long nowMillis, Rule rule) {
-        ewmaFast = ewmaFast == 0 ? recentMedian : FAST_ALPHA * recentMedian + (1 - FAST_ALPHA) * ewmaFast;
-        ewmaSlow = ewmaSlow == 0 ? recentMedian : SLOW_ALPHA * recentMedian + (1 - SLOW_ALPHA) * ewmaSlow;
-
-        boolean zBreach = Math.abs(z) >= rule.zThreshold();
-        boolean trendBreach = ewmaSlow > 0 && ewmaFast / ewmaSlow >= TREND_RATIO;
-        boolean breach = zBreach || trendBreach;
+    /**
+     * While a breach lasts it is judged by the baseline from before it: the sliding one soon
+     * contains the fault and would call it normal.
+     */
+    public Optional<Transition> update(double value, DoubleUnaryOperator baselineZ, long nowMillis, Rule rule) {
+        double z = (phase == Phase.NORMAL ? baselineZ : baselineBeforeBreach).applyAsDouble(value);
+        boolean breach = rule.breachedBy(z);
 
         switch (phase) {
             case NORMAL -> {
                 if (breach) {
                     phase = Phase.SUSPECTED;
                     firstBreachMillis = nowMillis;
+                    baselineBeforeBreach = baselineZ;
                 }
             }
             case SUSPECTED -> {
@@ -60,17 +56,13 @@ public final class SeriesState {
                     phase = Phase.NORMAL;
                 } else if (nowMillis - firstBreachMillis >= rule.forMillis()) {
                     phase = Phase.FIRING;
-                    return Optional.of(new Transition.Fired(
-                            firstBreachMillis, z, zBreach ? "z>=" + rule.zThreshold() : "ewma-trend"));
+                    return Optional.of(new Transition.Fired(firstBreachMillis, z, "|z|>=" + rule.zThreshold()));
                 }
             }
             case FIRING -> {
-                if (!breach) {
+                if (!breach || nowMillis - firstBreachMillis >= MAX_FIRING_MILLIS) {
                     phase = Phase.NORMAL;
                     return Optional.of(new Transition.Recovered());
-                }
-                if (nowMillis - firstBreachMillis >= MAX_FIRING_MILLIS) {
-                    phase = Phase.NORMAL;
                 }
             }
             default -> throw new IllegalStateException("unknown phase " + phase);

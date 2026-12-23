@@ -7,6 +7,11 @@ public final class RobustStats {
 
     // scales MAD to the stddev of a normal distribution
     private static final double MAD_SCALE = 1.4826;
+    // 5th to 95th percentile of a normal distribution, in standard deviations
+    private static final double NORMAL_SPREAD = 3.29;
+    private static final double MIN_RELATIVE_SCALE = 0.05;
+    // a constant baseline makes any move infinitely unlikely, which says nothing about its size
+    private static final double MAX_Z = 100;
 
     private RobustStats() {}
 
@@ -29,13 +34,34 @@ public final class RobustStats {
         return median(deviations);
     }
 
-    /** Robust z of {@code value} against a baseline; zero-MAD (constant series) guards to a tiny scale. */
-    public static double robustZ(double value, double[] baseline) {
-        double median = median(baseline);
-        double scale = MAD_SCALE * mad(baseline);
-        if (scale == 0) {
-            scale = Math.max(Math.abs(median) * 0.01, 1e-9);
+    /** What is normal for a series: its median and how far it usually strays from it. */
+    public record Baseline(double median, double scale) {
+
+        public double z(double value) {
+            return Math.clamp((value - median) / scale, -MAX_Z, MAX_Z);
         }
-        return (value - median) / scale;
+    }
+
+    /**
+     * The scale is the widest of the MAD, the 5th to 95th percentile spread, which sees the bursts and drift the MAD
+     * ignores, and a share of the median, below which a move is too small to matter however steady the series was.
+     */
+    public static Baseline baseline(double[] values) {
+        double median = median(values);
+        double scale = Math.max(
+                Math.max(MAD_SCALE * mad(values), spread(values) / NORMAL_SPREAD),
+                Math.max(Math.abs(median) * MIN_RELATIVE_SCALE, Double.MIN_NORMAL));
+        return new Baseline(median, scale);
+    }
+
+    public static double robustZ(double value, double[] baseline) {
+        return baseline(baseline).z(value);
+    }
+
+    private static double spread(double[] values) {
+        double[] sorted = values.clone();
+        Arrays.sort(sorted);
+        int last = sorted.length - 1;
+        return sorted[Math.min((int) (sorted.length * 0.95), last)] - sorted[(int) (sorted.length * 0.05)];
     }
 }

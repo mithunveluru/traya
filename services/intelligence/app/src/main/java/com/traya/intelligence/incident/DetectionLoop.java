@@ -92,7 +92,7 @@ class DetectionLoop {
         String key = tenantId + ":" + stat.service() + ":" + stat.metricName();
         lastSeen.put(key, now);
         SeriesState state = states.computeIfAbsent(key, k -> new SeriesState());
-        state.update(stat.z(), stat.recentMedian(), now, rule).ifPresent(transition -> {
+        state.update(stat.recentMedian(), stat.baseline()::z, now, rule).ifPresent(transition -> {
             if (transition instanceof SeriesState.Transition.Fired fired) {
                 breaches.increment();
                 dispatch(new PendingBreach(

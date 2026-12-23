@@ -11,7 +11,10 @@ Turns a series statistic over time into fired and recovered transitions.
 ## Local Contracts
 
 - First matching rule wins; order in `detection-rules.yml` is intent
+- A rule's `worse` direction is the only one that breaches; use `both` only when the harmful direction is unknown
 - A breach must hold for the rule's `for` time before it fires
+- A breaching series keeps the baseline from before the breach until it recovers
+- Every firing ends in a recovery, also when it is cut off after 30 minutes
 - Onset is the first breach observation, not the moment it fires
 - Severity adds a tier for magnitude to a tier for the number of affected services
 

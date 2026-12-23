@@ -1,25 +1,56 @@
 # Starter detection rules (ARCHITECTURE §3.4). Order matters: first match wins.
-# z is a robust z-score against the sliding median+MAD baseline.
+# z is a robust z-score against the sliding baseline; worse is the direction that counts.
 rules:
   - name: latency-spike
     metric: "*duration*"
+    worse: up
     z: 4
     for: 60s
   - name: error-rate-spike
     metric: "*error*"
+    worse: up
     z: 4
     for: 60s
   - name: saturation
     metric: "*pool*"
+    worse: up
     z: 5
     for: 60s
   # rate-limit / overload: a 429 storm is a high-precision user-facing symptom
   - name: overload
     metric: "*rate_limited*"
+    worse: up
     z: 4
     for: 60s
-  # statistical catch-all: anything else needs a stronger, longer deviation
+  # resource use: a drop is relief or a restart, not saturation
+  - name: cpu
+    metric: "*cpu*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: memory
+    metric: "*memory*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: disk
+    metric: "*disk*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: sockets
+    metric: "*socket*"
+    worse: up
+    z: 6
+    for: 60s
+  - name: queue
+    metric: "*queue*"
+    worse: up
+    z: 6
+    for: 60s
+  # statistical catch-all: the harmful direction is unknown, so either counts
   - name: statistical-default
     metric: "*"
+    worse: both
     z: 6
-    for: 90s
+    for: 60s

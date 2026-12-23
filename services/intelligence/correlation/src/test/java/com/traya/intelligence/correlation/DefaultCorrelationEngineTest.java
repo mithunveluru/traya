@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 class DefaultCorrelationEngineTest {
 
     private static final long ONSET = 1_700_000_000_000L;
+    // the recent value is its own z
+    private static final RobustStats.Baseline STANDARD = new RobustStats.Baseline(0, 1);
     private static final long LOOKBACK = 15 * 60 * 1_000;
     private static final long EXTENDED = 30 * 60 * 1_000;
     private static final long SETTLE = 2 * 60 * 1_000;
@@ -32,9 +34,9 @@ class DefaultCorrelationEngineTest {
     };
 
     private static final SeriesStatsSource SERIES = (tenant, services, onset, lookback) -> List.of(
-            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, ONSET - 60_000, 40),
-            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, ONSET - 60_000, 0.3),
-            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, ONSET, 2800));
+            new SeriesStatsSource.SeriesZ("payment", "db.pool.pending", 7.0, STANDARD, ONSET - 60_000),
+            new SeriesStatsSource.SeriesZ("checkout", "process.cpu.utilization", 0.3, STANDARD, ONSET - 60_000),
+            new SeriesStatsSource.SeriesZ("checkout", "http.server.duration.p99", 6.0, STANDARD, ONSET));
 
     private static final ErrorSpanSource SPANS = (tenant, services, from, to) ->
             List.of(new ErrorSpanSource.ErrorSpanGroup("payment", "db.query", 12, ONSET - 30_000));

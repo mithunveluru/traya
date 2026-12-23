@@ -2,8 +2,15 @@ package com.traya.intelligence.detection;
 
 import java.util.regex.Pattern;
 
-/** One human-authored detection rule: fire when |z| ≥ threshold sustained FOR the window. */
-public record Rule(String name, String metricGlob, double zThreshold, long forMillis) {
+/** One human-authored detection rule: fire when z passes the threshold, in the harmful direction, FOR the window. */
+public record Rule(String name, String metricGlob, double zThreshold, long forMillis, Direction worse) {
+
+    /** Which way a value moves when things get worse. */
+    public enum Direction {
+        UP,
+        DOWN,
+        BOTH
+    }
 
     public Rule {
         if (name == null || name.isBlank()) {
@@ -12,6 +19,14 @@ public record Rule(String name, String metricGlob, double zThreshold, long forMi
         if (zThreshold <= 0 || forMillis < 0) {
             throw new IllegalArgumentException("rule " + name + ": z must be > 0 and for >= 0");
         }
+    }
+
+    public boolean breachedBy(double z) {
+        return switch (worse) {
+            case UP -> z >= zThreshold;
+            case DOWN -> z <= -zThreshold;
+            case BOTH -> Math.abs(z) >= zThreshold;
+        };
     }
 
     public boolean matches(String metricName) {

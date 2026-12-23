@@ -12,6 +12,7 @@ class RuleSetTest {
             rules:
               - name: latency-spike
                 metric: "*duration*"
+                worse: up
                 z: 4
                 for: 60s
               - name: statistical-default
@@ -26,6 +27,8 @@ class RuleSetTest {
         assertThat(rules.rules()).hasSize(2);
         assertThat(rules.rules().get(0).forMillis()).isEqualTo(60_000);
         assertThat(rules.rules().get(1).forMillis()).isEqualTo(120_000);
+        assertThat(rules.rules().get(0).worse()).isEqualTo(Rule.Direction.UP);
+        assertThat(rules.rules().get(1).worse()).isEqualTo(Rule.Direction.BOTH);
     }
 
     @Test
@@ -39,6 +42,7 @@ class RuleSetTest {
     void rejectsMalformedInput() {
         assertThatThrownBy(() -> RuleSet.parse("nothing: here")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> RuleSet.parseDuration("soon")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new Rule("bad", "*", -1, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new Rule("bad", "*", -1, 0, Rule.Direction.UP))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

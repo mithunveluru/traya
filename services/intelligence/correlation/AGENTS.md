@@ -13,6 +13,7 @@ Gathers possible causes around a symptom and scores each one.
 - Score is temporal, topological, strength and directionality, weighted from config
 - Failures flow from provider to consumer
 - A source that is down is recorded in `degradedSources`; it never fails the analysis
+- `RobustStats` never scales by less than 5% of the median, and bounds z at 100
 - `RobustStats` is shared with detection through the series statistics
 
 ## Work Guidance

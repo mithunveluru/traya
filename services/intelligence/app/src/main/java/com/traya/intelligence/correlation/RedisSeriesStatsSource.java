@@ -1,6 +1,7 @@
 package com.traya.intelligence.correlation;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import org.springframework.data.redis.core.Cursor;
@@ -17,6 +18,11 @@ import org.springframework.stereotype.Component;
 class RedisSeriesStatsSource implements SeriesStatsSource {
 
     private static final int MIN_BASELINE_SAMPLES = 10;
+    private static final int MIN_WINDOW_SAMPLES = 3;
+    // ten samples of a series reported every second are ten seconds, too short to know what is normal
+    private static final long MIN_BASELINE_MILLIS = 5 * 60_000;
+
+    private record Sample(long millis, double value) {}
 
     private final StringRedisTemplate redis;
 
@@ -54,33 +60,44 @@ class RedisSeriesStatsSource implements SeriesStatsSource {
         if (entries == null || entries.isEmpty()) {
             return null;
         }
-        List<Double> baseline = new ArrayList<>();
-        List<Double> window = new ArrayList<>();
-        long firstAnomalousMillis = onsetMillis;
-        for (String entry : entries) {
-            int sep = entry.indexOf(':');
-            if (sep <= 0) {
-                continue;
-            }
-            long tsMillis = Long.parseLong(entry.substring(0, sep)) / 1_000_000;
-            double value = Double.parseDouble(entry.substring(sep + 1));
-            if (tsMillis < onsetMillis - lookbackMillis) {
-                continue;
-            }
-            if (tsMillis < onsetMillis) {
-                baseline.add(value);
-            } else {
-                window.add(value);
-            }
+        List<Sample> samples = entries.stream()
+                .map(RedisSeriesStatsSource::parse)
+                .filter(sample -> sample != null && sample.millis() >= onsetMillis - 2 * lookbackMillis)
+                .sorted(Comparator.comparingLong(Sample::millis))
+                .toList();
+        int newest = samples.size();
+        int split = newest;
+        while (split > 0 && samples.get(split - 1).millis() >= onsetMillis) {
+            split--;
         }
-        if (baseline.size() < MIN_BASELINE_SAMPLES || window.isEmpty()) {
+        if (split == newest) {
             return null;
         }
-        double[] baselineArray =
-                baseline.stream().mapToDouble(Double::doubleValue).toArray();
-        double windowMedian = RobustStats.median(
-                window.stream().mapToDouble(Double::doubleValue).toArray());
-        double z = RobustStats.robustZ(windowMedian, baselineArray);
-        return new SeriesZ(service, metricName, z, firstAnomalousMillis, windowMedian);
+        // slowly exported series: one sample must not decide, and a sparse baseline reaches further back
+        split = Math.max(0, Math.min(split, newest - MIN_WINDOW_SAMPLES));
+        int start = 0;
+        while (split - start > MIN_BASELINE_SAMPLES && samples.get(start).millis() < onsetMillis - lookbackMillis) {
+            start++;
+        }
+        if (split - start < MIN_BASELINE_SAMPLES
+                || samples.get(split - 1).millis() - samples.get(start).millis() < MIN_BASELINE_MILLIS) {
+            return null;
+        }
+        double windowMedian = RobustStats.median(values(samples.subList(split, newest)));
+        RobustStats.Baseline baseline = RobustStats.baseline(values(samples.subList(start, split)));
+        return new SeriesZ(service, metricName, windowMedian, baseline, onsetMillis);
+    }
+
+    private static Sample parse(String entry) {
+        int sep = entry.indexOf(':');
+        if (sep <= 0) {
+            return null;
+        }
+        return new Sample(
+                Long.parseLong(entry.substring(0, sep)) / 1_000_000, Double.parseDouble(entry.substring(sep + 1)));
+    }
+
+    private static double[] values(List<Sample> samples) {
+        return samples.stream().mapToDouble(Sample::value).toArray();
     }
 }

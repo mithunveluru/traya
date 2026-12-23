@@ -32,4 +32,24 @@ class RobustStatsTest {
         assertThat(RobustStats.robustZ(5, constant)).isEqualTo(0);
         assertThat(RobustStats.robustZ(6, constant)).isGreaterThan(3);
     }
+
+    @Test
+    void aSmallMoveOnASteadySeriesIsNotAnomalous() {
+        double[] steady = {100, 100, 100, 100, 100, 100, 100, 100, 100, 100};
+        assertThat(RobustStats.robustZ(105, steady)).isLessThan(2);
+        assertThat(RobustStats.robustZ(200, steady)).isGreaterThan(6);
+    }
+
+    @Test
+    void aSeriesThatOftenBurstsIsNotAnomalousWhenItBurstsAgain() {
+        double[] bursty = new double[100];
+        java.util.Arrays.setAll(bursty, i -> i % 10 == 0 ? 50 : 10 + i % 3 * 0.1);
+        assertThat(RobustStats.robustZ(50, bursty)).isLessThan(4);
+    }
+
+    @Test
+    void aMoveOffAnAllZeroBaselineIsBounded() {
+        assertThat(RobustStats.robustZ(1, new double[20])).isEqualTo(100);
+        assertThat(RobustStats.robustZ(0, new double[20])).isZero();
+    }
 }

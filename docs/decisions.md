@@ -51,3 +51,19 @@ Rejected: getting round the block, and the authors' figshare copy, one 4.4 GB ar
 The scenario runs FluxLimit's public example at a pinned commit with the stock OpenTelemetry Java agent, pinned by version and sha256. A Gradle init script adds the Redis module, so the checkout stays unmodified. The export interval, temporality and metric names are the agent's defaults, because a setup tuned to the detector would only show that Traya can diagnose telemetry made for it. The current engine is expected to fail; that is the baseline.
 
 Rejected: publishing the hand-made gauges, and shortening the 60 s export interval to give the detector more samples.
+
+## D10 What counts as abnormal
+
+On development cases the old detector raised 63 false alarms an hour. Dips, bursts the median deviation does not see, and moves of a few percent caused most of them; the trend rule about 5%. So:
+
+- Each rule names the direction that is worse. Unknown metrics still count both ways
+- A move is scaled by the widest of the MAD, the 5th to 95th percentile spread, and 5% of the median
+- The trend rule is gone. It fired at a ratio of 1.5 whatever the baseline said
+- A baseline needs ten samples over at least five minutes, so nothing is judged in a series' first minutes
+- While a breach lasts it is judged by the baseline from before it. The sliding one absorbed the fault and declared recovery after a median of 30 s
+- The recent window holds at least three samples, so one odd point on a slowly exported series does not decide
+- Every rule waits 60 s. Resource metrics used to wait 90 s, which let the victims' latency alarms open first
+
+The values were compared on development cases only, with an offline copy of the detector. Floors from 2% to 10% gave nearly the same result, so 5% is not a fitted value.
+
+Rejected: raising the thresholds, which hides real faults and leaves the causes in place, and a seasonality model, because the recordings are too short to test one.
