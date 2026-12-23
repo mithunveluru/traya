@@ -12,8 +12,10 @@ Checks that need the running stack.
 ## Local Contracts
 
 - Scripts exit non-zero when the claim they test is false
-- State cleanup deletes every incident of the scenario's tenant, `tnt_local` by default, and the spans, metrics and detector windows of the scenario's services only
-- New integrations use standard OpenTelemetry and get no Traya-specific code
+- A scenario exits 0 for the right diagnosis, 1 for a wrong or missing one, 2 when it broke before a verdict
+- State cleanup deletes every incident of the scenario's tenant, `tnt_local` by default, and the spans, metrics and detector windows of the scenario's services only. A cleanup error fails the run
+- Cleanup cannot reach the state intelligence keeps in memory, so repeated runs go through `scenarios/repeat.sh`, one tenant per run
+- Integrations run public code at a pinned commit, unmodified, with the stock OpenTelemetry agent. No Traya-specific code, and no telemetry setting chosen to suit the detector
 
 ## Work Guidance
 
@@ -22,7 +24,7 @@ Checks that need the running stack.
 ## Verification
 
 - `make chaos`
-- `scripts/scenarios/fluxlimit-redis-slowdown.sh`
+- `scripts/scenarios/fluxlimit-redis-slowdown.sh`; the current engine is expected to exit 1, see `docs/reference-integrations.md`
 
 ## Child DOX Index
 

@@ -37,3 +37,9 @@ The full stack plus the OpenTelemetry Demo needs more memory and disk than the d
 Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. It is set through `testcontainers.version` in the root build, because Spring Boot's dependency management overrides the version a module asks for.
 
 Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
+
+## D9 The FluxLimit scenario uses public code and agent defaults
+
+The scenario runs FluxLimit's public example at a pinned commit with the stock OpenTelemetry Java agent, pinned by version and sha256. A Gradle init script adds the Redis module, so the checkout stays unmodified. The export interval, temporality and metric names are the agent's defaults, because a setup tuned to the detector would only show that Traya can diagnose telemetry made for it. The current engine is expected to fail; that is the baseline.
+
+Rejected: publishing the hand-made gauges, and shortening the 60 s export interval to give the detector more samples.

@@ -24,7 +24,7 @@ The running intelligence service: schedules detection, stores incidents and cons
 ## Verification
 
 - `./gradlew :services:intelligence:app:test` (needs Docker)
-- Whole path: `scripts/scenarios/fluxlimit-redis-slowdown.sh`
+- Whole path: `scripts/scenarios/fluxlimit-redis-slowdown.sh`, which the current engine is expected to fail with exit 1
 
 ## Child DOX Index
 

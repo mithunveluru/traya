@@ -14,10 +14,10 @@ live-stack scripts that inject real container failures.
 |---|---|---|---|
 | **Load spike / overload** | gateway stays up, 0% 5xx | load-sheds (429) before OOM | `scripts/chaos/gateway-loadshed.sh` (k6, 300 VUs vs a 50 budget) |
 | **Store outage (ClickHouse down mid-ingest)** | consumers pause, offsets uncommitted | full replay on recovery, **no data loss** | `scripts/chaos/store-outage.sh` (live) + `StreamProcessorIntegrationTest.clickhouseOutagePausesConsumptionAndReplaysOnRecovery` (CI) |
-| **Redis slowdown** | pipeline unaffected | RCA blames Redis (source), 429s = victim | `scripts/scenarios/fluxlimit-redis-slowdown.sh` |
+| **Redis slowdown** | pipeline unaffected | RCA blames Redis (source), 429s = victim; **not passing yet** | `scripts/scenarios/fluxlimit-redis-slowdown.sh` |
 | **Poison / duplicate messages** | stream never stalls | poison → DLQ, duplicate → dedup no-op | `StreamProcessorIntegrationTest` (DLQ + double-delivery, CI) |
 | **Service crash → topology change** | graph keeps serving | stale edge decays, health drops | `InMemoryDependencyGraphTest.staleEdgesArePruned` (CI) |
-| **Hop latency injection** | — | correlation localises to the slow hop via traces | golden RCA test + FluxLimit (the redis hop) |
+| **Hop latency injection** | — | correlation localises to the slow hop via traces | golden RCA test |
 | **Intelligence-tier persistence failure** | detection keeps running | breach retried next tick, not dropped | `IncidentEngineIntegrationTest` / `DetectionLoop` retry (CI) |
 
 ## Live-stack results (observed)
@@ -36,9 +36,8 @@ make up                          # full local stack
 scripts/chaos/run-all.sh         # gateway load-shed + store-outage
 ```
 
-`run-all.sh` needs Docker (it runs k6 and toggles the ClickHouse container) and
-a checkout of FluxLimit for the RCA scenario. The k6 image (`grafana/k6`) is
-pulled on first run.
+`run-all.sh` needs Docker (it runs k6 and toggles the ClickHouse container). The k6
+image (`grafana/k6`) is pulled on first run.
 
 ## CI / scheduled
 

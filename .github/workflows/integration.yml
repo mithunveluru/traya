@@ -2,28 +2,31 @@ name: integration-scenarios
 
 # Reference-integration scenarios: a real third-party service is driven through
 # its signature failure and Traya's diagnosis is asserted. These need the full
-# stack plus an external checkout, so they run on a schedule and on demand
-# rather than per-push.
-#
-# FluxLimit is public, so the clone needs no token. Override the repository
-# variable FLUXLIMIT_REPO to point the scenario at a fork instead.
+# stack, so they run on a schedule and on demand rather than per-push. The
+# scenario fetches FluxLimit and the OpenTelemetry agent itself, both pinned.
 on:
   workflow_dispatch:
+    inputs:
+      runs:
+        description: How many times to run the scenario on one stack
+        type: number
+        default: 1
   schedule:
     - cron: "30 6 * * 1" # weekly, Monday 06:30 UTC
 
 jobs:
   fluxlimit-redis-slowdown:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # a run takes about 8 minutes, so 20 is the most one job can hold
+    timeout-minutes: ${{ inputs.runs > 1 && 240 || 45 }}
+    env:
+      RUNS: ${{ inputs.runs || 1 }}
+      LOGS: ${{ github.workspace }}/scenario-logs
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check out FluxLimit
-        run: |
-          git clone --depth 1 \
-            "${{ vars.FLUXLIMIT_REPO || 'https://github.com/mithunveluru/fluxlimit' }}" \
-            "$RUNNER_TEMP/fluxlimit"
+      - name: Check the number of runs
+        run: '[[ "$RUNS" =~ ^[0-9]+$ ]] && [ "$RUNS" -ge 1 ] && [ "$RUNS" -le 20 ]'
 
       - uses: actions/setup-java@v4
         with:
@@ -43,9 +46,11 @@ jobs:
         run: |
           # intelligence refuses to start without a signing key
           export TRAYA_AUTH_SECRET="$(openssl rand -hex 32)"
-          ./gradlew :services:telemetry-gateway:bootRun --quiet &
-          ./gradlew :services:stream-processor:bootRun --quiet &
-          ./gradlew :services:intelligence:app:bootRun --quiet &
+          export TRAYA_INGEST_TOKENS="$(scripts/scenarios/repeat.sh --tokens "$RUNS")"
+          mkdir -p "$LOGS"
+          ./gradlew :services:telemetry-gateway:bootRun --quiet >"$LOGS/telemetry-gateway.log" 2>&1 &
+          ./gradlew :services:stream-processor:bootRun --quiet >"$LOGS/stream-processor.log" 2>&1 &
+          ./gradlew :services:intelligence:app:bootRun --quiet >"$LOGS/intelligence.log" 2>&1 &
           for _ in $(seq 1 48); do
             curl -sf http://localhost:8085/ready \
               && curl -sf http://localhost:8082/ready \
@@ -57,13 +62,15 @@ jobs:
 
       # Fails the build unless Traya independently blames Redis for the 429 storm.
       - name: FluxLimit — Redis slowdown
-        env:
-          FLUXLIMIT_DIR: ${{ runner.temp }}/fluxlimit
-        run: bash scripts/scenarios/fluxlimit-redis-slowdown.sh
+        run: scripts/scenarios/repeat.sh scripts/scenarios/fluxlimit-redis-slowdown.sh "$RUNS" "$LOGS"
 
-      - name: Diagnostics on failure
-        if: failure()
-        run: |
-          docker exec traya-postgres-1 psql -U traya -d traya \
-            -c "SELECT id, title, status, severity FROM incidents ORDER BY detected_at DESC LIMIT 5" || true
-          tail -100 /tmp/fluxlimit-app.log || true
+      - name: Summary
+        if: always()
+        run: cat "$LOGS/summary.txt" >>"$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenario-logs
+          path: scenario-logs
