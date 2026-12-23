@@ -104,6 +104,27 @@ data volume.
 - **Raw exploration** — metrics, traces, and logs are directly queryable for
   the cases automation does not cover. A log line carrying a trace ID links to
   the trace; the metrics-to-traces-to-logs join is a click, not a tool switch.
+- **Incident workflow, not just detection** — an incident can be acknowledged,
+  assigned, annotated, resolved and reopened, and every transition is one
+  transaction that writes the state, the timeline entry and its outbound event
+  together. Nothing is announced that did not commit.
+- **Notification that respects the premise** — one failure produces one
+  incident, and one incident produces one notification per *lifecycle
+  transition*. Signal attachment, the firehose Traya exists to collapse, never
+  pages anyone. Delivery is a signed webhook with bounded exponential backoff,
+  a stable delivery id for receiver-side dedup, and a queryable ledger saying
+  why anything did or did not arrive. Maintenance windows silence the
+  notification, never the detection.
+- **Postmortems that write themselves** — timeline, evidence, ranked
+  hypotheses, the deploys in the hour before onset, responder notes and the
+  recorded verdict, assembled into Markdown with no manual input.
+- **Replica-safe intelligence** — the tier runs more than one instance without
+  detecting anything twice. Kafka consumers partition their own work; the
+  scheduled detector is owned by exactly one replica at a time through a
+  Postgres advisory lock, so there is no lease clock to tune and no
+  split-brain to reason about. Detector state lives in Redis, so a
+  half-finished sustain window is finished by whichever replica is promoted
+  rather than lost with the process.
 - **Graceful degradation** — losing the intelligence tier degrades Traya to
   plain monitoring; queued incidents are analyzed on recovery. Analyses that
   ran with a source missing say so in `degradedSources`.
@@ -192,6 +213,12 @@ Design decisions worth knowing:
   while analysis depth is expensive, which scales vertically. Its sub-modules
   sit behind interfaces (`DependencyGraph`, `CorrelationEngine`,
   `RootCauseRanker`), each a future service boundary.
+- **One deployable, still several replicas.** Vertical-first is about where
+  analysis depth scales, not about running a single process. Consumers
+  partition by Kafka group; scheduled work is single-owner by advisory lock;
+  detector state is in Redis. Every replica replays `traces.events` into its
+  own copy of the graph, so a promoted follower already holds the world model
+  and does not warm up.
 - **Traya monitors itself** through Prometheus and Grafana on a separate path —
   a down system cannot be relied on to report itself down.
 
@@ -232,6 +259,18 @@ shown as prominently as positive), the evidence graph, the timeline, and a
 feedback control that records whether the call was right. Deep-linkable —
 paste the URL into Slack and a colleague lands on the same view.
 
+It is also where the incident gets *worked*. **Acknowledge** takes it (the
+list marks everything else `unacked`, so nothing sits unclaimed), **Assign**
+names an owner, **Notes** records what you found — they end up in the
+postmortem — and **Resolve** / **Reopen** close and reopen the call. **Who was
+told** is the delivery ledger: which notifications fired, how many attempts
+they took, and the last error if one is still retrying, so a silent endpoint
+is visible rather than assumed. A fourth tab renders the generated
+**Postmortem** as Markdown with copy and download, because that document's job
+is to leave Traya intact.
+
+> The screenshots above predate the responder controls and the Postmortem tab.
+
 ### Timeline Replay
 
 ![Timeline replay](docs/images/timeline-replay.png)
@@ -254,7 +293,8 @@ the live inferred topology with health-colored edges, **Traces** searches by
 service, status, or duration and renders span waterfalls, **Logs** searches
 bodies in a window with trace links, **Deployments** is the full change log,
 and **Settings** shows the exact weights and rules that produced your last
-RCA, read live from the running engine.
+RCA, read live from the running engine, alongside the notification endpoints
+(admin) and maintenance windows that decide who gets told.
 
 ---
 
@@ -420,6 +460,21 @@ set -a; . ./.env; set +a
 | `TRAYA_INGEST_TOKENS` | ingest tokens as `token=tenant,...`; locally `local-dev-token` |
 | `POSTGRES_*` / `CLICKHOUSE_*` | store credentials; compose defaults match `.env.example` |
 
+Intelligence tunables have working defaults and only need setting to run more
+than one replica differently from the rest:
+
+| Property | Default | Purpose |
+| --- | --- | --- |
+| `traya.scheduler.lock-key` | `774127` | advisory-lock key electing the scheduler owner; every replica of one deployment must share it, and two deployments against one Postgres must not |
+| `traya.scheduler.lease-interval-ms` | `5000` | how often a follower attempts promotion — the upper bound on failover time |
+| `traya.scheduler.socket-timeout-ms` | `10000` | when a black-holed lock session is treated as lost |
+| `traya.detection.state-ttl-ms` | `7200000` | idle expiry on per-series detector state in Redis |
+| `traya.outbox.relay-interval-ms` | `1000` | how often the outbox drains to Kafka and notification planning |
+| `traya.webhook.max-attempts` | `8` | attempts before a delivery is abandoned as `dead` |
+| `traya.webhook.backoff-base-ms` / `-max-ms` | `5000` / `600000` | exponential backoff floor and cap, jittered |
+| `traya.webhook.timeout-ms` | `10000` | per-attempt connect and request timeout |
+| `traya.dashboard.base-url` | `http://localhost:5173` | root for the deep link in every webhook payload |
+
 ### Run
 
 Each service runs from Gradle in its own shell, with `.env` exported:
@@ -491,11 +546,21 @@ under `/api/v1` and **tenant-scoped from the auth token, never from the URL**.
 | `GET` | `/api/v1/incidents/{id}/timeline` | event-sourced timeline |
 | `GET` | `/api/v1/incidents/{id}/replay` | aligned multi-signal frames, ten-second buckets |
 | `POST` | `/api/v1/incidents/{id}/feedback` | RCA verdict for calibration |
+| `POST` | `/api/v1/incidents/{id}/ack` | acknowledge; idempotent, notifies once |
+| `POST` | `/api/v1/incidents/{id}/assign` | assign a responder |
+| `GET`/`POST` | `/api/v1/incidents/{id}/annotations` | investigation notes on the timeline |
+| `POST` | `/api/v1/incidents/{id}/resolve` | close by hand |
+| `POST` | `/api/v1/incidents/{id}/reopen` | reopen a call that was wrong |
+| `GET` | `/api/v1/incidents/{id}/postmortem` | generated postmortem, `text/markdown` |
 | `GET` | `/api/v1/services` | discovered services with rolling health |
 | `GET` | `/api/v1/services/{id}/health` | health detail and key signals |
 | `GET` | `/api/v1/changes` | change log, filterable by service and type |
 | `GET` | `/api/v1/dependencies` | dependency graph nodes and edges |
 | `GET` | `/api/v1/settings` | live engine version, scoring weights, detection rules |
+| `GET`/`PUT` | `/api/v1/services/{name}/owner` | service ownership (admin to set) |
+| `GET`/`POST`/`DELETE` | `/api/v1/webhooks` | notification endpoints (admin) |
+| `GET`/`POST`/`DELETE` | `/api/v1/suppressions` | maintenance windows |
+| `GET` | `/api/v1/deliveries` | delivery ledger — status, attempts, last error |
 | `WS` | `/api/v1/stream/incidents` | live `OPENED` / `UPDATED` / `ANALYZED` / `RESOLVED` |
 
 ### Telemetry explorers — `api-bff` (:8084)
@@ -536,6 +601,38 @@ than the browser:
 ```
 
 ---
+
+### Webhook delivery
+
+Every notifiable transition POSTs one JSON body per configured endpoint:
+
+```
+X-Traya-Delivery: dlv_a1b2c3…      stable across retries — deduplicate on it
+X-Traya-Event:    OPENED            OPENED · ANALYZED · ACKNOWLEDGED · RESOLVED · REOPENED
+X-Traya-Incident: inc_8842
+X-Traya-Signature: sha256=…         HMAC-SHA256 of the body, when a secret is set
+```
+
+```json
+{
+  "event": "OPENED",
+  "occurred_at": "2026-01-16T10:04:00Z",
+  "incident": {
+    "id": "inc_8842", "severity": "high", "status": "open",
+    "url": "https://traya.example.com/incidents/inc_8842",
+    "affected_services": [
+      {"name": "checkout", "role": "victim", "owner": "team-checkout", "contact": "#checkout"}
+    ],
+    "top_hypothesis": "637 error spans in redis 'EVAL'",
+    "confidence": 0.873, "confidence_label": "High"
+  },
+  "detail": {"actor": "ada"}
+}
+```
+
+The payload is rendered once, at planning time, and stored on the delivery
+row — a retry three minutes later resends what the transition said, not what
+the incident has since become.
 
 ## Repository Structure
 

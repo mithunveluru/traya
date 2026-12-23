@@ -18,7 +18,15 @@ live-stack scripts that inject real container failures.
 | **Poison / duplicate messages** | stream never stalls | poison → DLQ, duplicate → dedup no-op | `StreamProcessorIntegrationTest` (DLQ + double-delivery, CI) |
 | **Service crash → topology change** | graph keeps serving | stale edge decays, health drops | `InMemoryDependencyGraphTest.staleEdgesArePruned` (CI) |
 | **Hop latency injection** | — | correlation localises to the slow hop via traces | golden RCA test + FluxLimit (the redis hop) |
-| **Intelligence-tier persistence failure** | detection keeps running | breach retried next tick, not dropped | `IncidentEngineIntegrationTest` / `DetectionLoop` retry (CI) |
+| **Intelligence-tier persistence failure** | detection keeps running | the failed transition is not banked, so the breach re-fires next tick with its original onset | `LeaderFailoverIntegrationTest.aBreachThatFailsToPersistKeepsItsWindowAndFiresOnceOnRecovery` (CI) |
+| **Scheduler leader dies** | followers keep consuming | a follower is promoted, detection resumes, no duplicate incident | `LeaderFailoverIntegrationTest` (CI) + `SchedulerLeaseIntegrationTest.aFollowerIsPromotedWhenTheLeaderStopsGracefully` |
+| **Leader's Postgres session killed** | replica stays up | the leader demotes itself, the lock frees, a follower takes it | `SchedulerLeaseIntegrationTest.aLeaderThatLosesItsSessionDemotesItselfAndTheLockIsFreed` (`pg_terminate_backend`, CI) |
+| **All replicas contending at once** | — | exactly one wins, the rest stay followers | `SchedulerLeaseIntegrationTest.exactlyOneReplicaWinsWhenAllContendAtOnce` (8 threads, CI) |
+| **Webhook endpoint failing** | delivery engine keeps running | bounded exponential backoff, then `dead` with the last error recorded | `WebhookSenderIntegrationTest.aFailingEndpointIsRetriedLaterRatherThanImmediately` / `deliveryIsAbandonedOnceTheAttemptBudgetIsSpent` (CI) |
+| **Webhook endpoint unreachable** | tick completes | failure recorded, never thrown into the sweep | `WebhookSenderIntegrationTest.anUnreachableEndpointFailsWithoutThrowing` (CI) |
+| **Relay replayed after a crash** | — | events publish and plan at-least-once, deliveries stay exactly one per endpoint | `IncidentWorkflowIntegrationTest.theRelayPublishesAndPlansEachEventExactlyOnce` (CI) |
+| **Full responder workflow** | — | detected → diagnosed → delivered once → acknowledged → resolved → postmortem | `scripts/scenarios/incident-workflow-e2e.sh` (live, weekly CI) |
+| **Mid-sustain-window handoff** | — | the pending `FOR` window survives in Redis and fires under the new leader with the original onset | `LeaderFailoverIntegrationTest.aPendingSustainWindowSurvivesLeaderDeathAndFiresUnderTheNewLeader` (CI) |
 
 ## Live-stack results (observed)
 

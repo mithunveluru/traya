@@ -130,10 +130,20 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 |---|---|---|---|
 | `telemetry-gateway` | terminate OTLP, auth, validate, normalize, dedup-key, produce to Kafka | stateless | ingest throughput / Kafka producer lag |
 | `stream-processor` | Kafka consumers → ClickHouse writes, rollups, trace assembly, detector windows | offsets only | Kafka partition count |
-| `intelligence` | detection · dependency · correlation · rca · timeline (modules behind interfaces) | reads stores, writes control plane | incident concurrency (vertical-first) |
+| `intelligence` | detection · dependency · correlation · rca · timeline (modules behind interfaces) | detector state in Redis, graph in memory, writes control plane | incident concurrency (vertical-first) |
 | `api-bff` | query fan-out, WebSocket push, auth | stateless | query concurrency |
 
 **Governing rule:** *everything on the ingest and analysis paths is asynchronous and replayable; only the human-facing query path is synchronous.*
+
+**Running intelligence with N replicas.** Each of its three workloads is replica-safe by a different mechanism, and the distinction matters:
+
+| Workload | Mechanism | Why |
+|---|---|---|
+| RCA analysis, change events (Kafka consumers) | shared consumer group | work partitions; analysing different incidents in parallel is a feature |
+| Dependency graph (Kafka consumer) | fresh group per boot, replay from earliest | every replica needs the *whole* graph, not a partition of it; a promoted follower is already warm |
+| Detection, stale-firing sweep, edge snapshot (`@Scheduled`) | **single owner via advisory lock** (ADR-9) | duplicate execution would open duplicate incidents |
+
+Per-series detector state (`SeriesState`) lives in Redis rather than the evaluating process, so a pending `FOR` window is completed by whichever replica holds the lease next. It is derived data with a durable source, so losing it costs one sustain window of delay, never an incident.
 
 | Interaction | Pattern | Why |
 |---|---|---|
@@ -179,8 +189,9 @@ Four **deployables** (not one per box above — the five "engines" are *modules*
 
 **Responsibilities:** decide "this is an incident," classify severity, and group related signals/services into one incident (kill alert storms).
 
-- **Detection:** rule-based (high-precision, human-authored YAML rules with `FOR` sustain clauses) **+** robust statistics (median+MAD baselines, robust z-score, EWMA trend, seasonality guard). No ML on day one.
+- **Detection:** rule-based (high-precision, human-authored YAML rules with `FOR` sustain clauses) **+** robust statistics (median+MAD baselines, robust z-score, EWMA trend, seasonality guard). No ML on day one. Per-series state is held behind `SeriesStateStore` (Redis) and advances only after its side effect is durable — a breach that fails to persist keeps its original onset and re-fires next tick, so a store outage delays an incident rather than dropping it.
 - **Severity:** from signal magnitude × blast radius (how many services/SLOs affected).
+- **Human lifecycle:** acknowledge, assign, annotate, resolve and reopen are responder actions, each one transaction over state + timeline + outbox. Repeating a transition is a no-op, so a double-clicked acknowledge pages nobody twice. Acknowledgement is a column pair, not a status — an incident is analysed *and* acknowledged, and collapsing both into `status` would lose one.
 - **Grouping / de-dup:** a service already `open` attaches new signals rather than spawning duplicates; correlated cross-service incidents in a window collapse into one incident with multiple affected services (roles: source/victim).
 
 ### 3.5 Dependency Graph Engine (intelligence module)
@@ -228,7 +239,8 @@ Format: **choice → alternatives → tradeoff accepted.** These are settled; ch
 
 ### Frontend
 
-- **React + TypeScript + Tailwind** — team standard, fast. **React Flow** — the dependency and evidence graphs are node-edge canvases. **D3.js** — the bespoke synchronized timeline/replay only; standard panels use a lighter charting lib to keep velocity.
+- **React 19 + TypeScript + Tailwind v4** — team standard, fast. **shadcn/ui on Radix** — components are vendored into the repo and owned there, so accessibility primitives (focus trap, roving focus, aria wiring) are not re-derived by hand while the visual layer stays entirely ours; variants are expressed with **class-variance-authority**, class conflicts resolved with **tailwind-merge**. **React Flow** — the dependency and evidence graphs are node-edge canvases. **visx** — standard metric panels. **D3.js** — the bespoke synchronized timeline/replay only, where the interaction is custom enough that a charting library would be fought rather than used. **TanStack Query** for server state, **TanStack Table** for dense tabular views, **React Hook Form + Zod** for validated forms, **Framer Motion** where an interaction needs exit animation that CSS cannot express.
+  - *Tradeoff:* this is a larger dependency surface than the original React/Tailwind/D3 trio, and it moved the client bundle from ~151 kB to ~205 kB gzipped. Accepted deliberately for accessibility correctness and consistency across a growing component set; the mitigation is route-level code splitting (see Performance).
 
 ### Infrastructure
 
@@ -300,6 +312,11 @@ erDiagram
 | **Incident** | Postgres | status, severity, **onset_at** (detected, not alert time), affected services |
 | **Evidence** | Postgres | typed evidence rows (`change\|metric\|trace\|infra\|negative`) with weight + ref |
 | **Root Cause Analysis** | Postgres | `analysis_results`: ranked candidates JSON + `engine_version` |
+| **Annotation** | Postgres | `incident_annotations`: responder notes beside the machine timeline |
+| **Service Owner** | Postgres | `service_owners`: who a notification routes to, who a postmortem asks |
+| **Outbox Event** | Postgres | `incident_outbox`: the lifecycle event, written in the transaction it describes |
+| **Webhook / Delivery** | Postgres | `webhooks` endpoints and `webhook_deliveries` attempts, errors and outcomes |
+| **Suppression** | Postgres | `suppressions`: maintenance windows that silence notification, not detection |
 
 ### 6.2 Storage, indexing, retention decisions
 
@@ -323,6 +340,13 @@ REST for query/CRUD, WebSocket for live push, Kafka event contracts internally. 
 | GET | `/api/v1/incidents/{id}/timeline` | event-sourced timeline |
 | GET | `/api/v1/incidents/{id}/replay` | aligned multi-signal frames |
 | POST | `/api/v1/incidents/{id}/feedback` | RCA feedback (calibration) |
+| POST | `/api/v1/incidents/{id}/ack` · `/assign` · `/resolve` · `/reopen` | lifecycle transitions (responder) |
+| GET/POST | `/api/v1/incidents/{id}/annotations` | responder notes |
+| GET | `/api/v1/incidents/{id}/postmortem` | generated postmortem (`text/markdown`) |
+| GET/PUT | `/api/v1/services/{name}/owner` | service ownership (admin to set) |
+| GET/POST/DELETE | `/api/v1/webhooks` | notification endpoints (admin) |
+| GET/POST/DELETE | `/api/v1/suppressions` | maintenance windows |
+| GET | `/api/v1/deliveries` | delivery ledger |
 | GET | `/api/v1/services` | discovered services + health |
 | GET | `/api/v1/services/{id}/health` | rolling health + key signals |
 | GET | `/api/v1/dependencies` | dependency graph (nodes + edges) |
@@ -399,6 +423,10 @@ Traya watches other systems fail; it must not fail the ways it diagnoses.
 | **Database failure** | Consumers pause (offsets uncommitted) → **replay on recovery**, no loss. Query path degrades to cached/last-known health. |
 | **Partial outage / poison message** | Per-consumer **circuit breakers** (Resilience4j); malformed records → `traya.dlq.*` with error, alerted, never blocking the stream. |
 | **Intelligence tier down** | Ingest + query keep working; incidents queue as Kafka events, analyzed on recovery — delayed RCA, not lost. |
+| **Scheduler leader dies** | Its Postgres session ends, releasing the advisory lock; a follower is promoted within `lease-interval-ms` with no timeout to wait out. Detector state is in Redis, so pending sustain windows complete under the new leader instead of restarting. |
+| **Notification vs. persistence** | State and its event commit in one transaction to `incident_outbox`; a relay publishes and plans afterwards. A rollback leaves no event, and a crash mid-relay replays — publishing is at-least-once, planning is idempotent behind `(webhook_id, outbox_id)`. |
+| **Webhook endpoint down or slow** | Delivery is out of band, never on a request thread. Bounded exponential backoff with jitter; after `max-attempts` the delivery is marked `dead`, alerted on, and stops consuming attempts. Receivers deduplicate on `X-Traya-Delivery`, which is stable across retries. |
+| **Leader partitioned but alive** | Two leaders are impossible — the lock is held by one session and Postgres grants it once. The old leader's guard re-validates its session before every run, so it stops acting the moment the session is gone. Worst case is a gap in detection, never a duplicate. |
 
 **Cross-cutting:** retries with exponential backoff + jitter, dead-letter queues, idempotent consumers, circuit breakers on every cross-store call, **bounded queues everywhere** (backpressure never becomes OOM), and **meta-observability** — Traya exports its own health to a *separate* monitor so "Traya is down" is itself detectable.
 
@@ -443,5 +471,10 @@ Ordered by when the prerequisites (mainly a labelled-incident corpus) exist:
 | ADR-6 | Confidence = heuristic, calibrate via feedback | honesty preserves trust; fake probabilities destroy it |
 | ADR-7 | Onset via change-point, not alert time | the true story starts before the alert |
 | ADR-8 | Prometheus/Grafana for meta-observability only | can't rely on a down system to report itself down |
+| ADR-9 | Postgres advisory lock for scheduler election, not a lease table or ZooKeeper/etcd | mutual exclusion is the database's guarantee, so there is no lease clock to tune and no split-brain window to fence; the lock releases itself when the holder's session dies. Rejected: a lease table (a paused leader can outlive its own lease), a new coordination dependency (an operational tier for one lock) |
+| ADR-10 | Detector state in Redis, keyed per series, expiring when idle | scheduled work can move between replicas, so an in-process `FOR` window would be lost on every handoff and restart. State is derived from Kafka-backed windows, so Redis losing it costs one sustain window, not an incident |
+| ADR-11 | Transactional outbox for incident events, not a direct Kafka publish from the transaction | Postgres and Kafka cannot commit together, so a direct publish either announces a rolled-back change or loses a committed one. The outbox makes the event as durable as the state it describes. Rejected: publishing after commit (loses the event on a crash between the two) |
+| ADR-12 | Notify on lifecycle transitions only, never on signal attachment | The product claim is that one failure is one incident rather than forty alerts; notifying on every attached signal would rebuild the alert storm on the way out. `UPDATED` is recorded and published for consumers, and never delivered to a human |
+| ADR-13 | One generic signed webhook, not per-vendor integrations | Slack, PagerDuty, Teams and Opsgenie all accept an HTTP POST. Owning three integrations buys nothing over owning one and a delivery ledger; on-call rotation and escalation stay with the products that already do them well |
 
 *End of ARCHITECTURE.md*
