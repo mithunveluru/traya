@@ -113,3 +113,49 @@ load_for() {
     sleep 0.5
   done
 }
+
+# ---------------------------------------------------------------------------
+# Incident workflow helpers (Milestone 2)
+# ---------------------------------------------------------------------------
+
+psql_q() {
+  docker exec traya-postgres-1 psql -U "${POSTGRES_USER:-traya}" -d "${POSTGRES_DB:-traya}" -tAc "$1" 2>/dev/null || true
+}
+
+# Prints a signed JWT for the scenario tenant. Args: [role]
+mint_token() {
+  ( cd "$TRAYA_ROOT" && ./gradlew -q :services:api-bff:mintToken \
+      "-Ptenant=$TENANT" "-Prole=${1:-admin}" 2>/dev/null ) | tail -1
+}
+
+# The most recent analyzed incident for the scenario tenant.
+latest_incident() {
+  psql_q "SELECT id FROM incidents WHERE tenant_id='$TENANT'
+          AND detected_at > now() - interval '20 minutes'
+          ORDER BY detected_at DESC LIMIT 1"
+}
+
+# Clears workflow state a previous run would leave behind.
+reset_workflow_state() {
+  docker exec traya-postgres-1 psql -q -U "${POSTGRES_USER:-traya}" -d "${POSTGRES_DB:-traya}" \
+    -c "DELETE FROM webhook_deliveries WHERE tenant_id='$TENANT'" \
+    -c "DELETE FROM incident_outbox WHERE tenant_id='$TENANT'" \
+    -c "DELETE FROM webhooks WHERE tenant_id='$TENANT'" \
+    -c "DELETE FROM suppressions WHERE tenant_id='$TENANT'" \
+    -c "DELETE FROM incident_annotations WHERE incident_id IN (SELECT id FROM incidents WHERE tenant_id='$TENANT')" \
+    >/dev/null 2>&1 || true
+}
+
+# Waits until a predicate SQL query returns the expected value.
+# Args: <description> <sql> <expected> [timeout-seconds]
+await_sql() {
+  local what="$1" sql="$2" expect="$3" timeout="${4:-120}" waited=0 actual
+  log "waiting for $what…"
+  while [ "$waited" -lt "$timeout" ]; do
+    actual=$(psql_q "$sql")
+    [ "$actual" = "$expect" ] && { ok "$what"; return 0; }
+    sleep 5
+    waited=$((waited + 5))
+  done
+  fail "timed out after ${timeout}s waiting for $what (expected '$expect', got '$actual')"
+}

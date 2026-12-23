@@ -59,9 +59,20 @@ jobs:
           FLUXLIMIT_DIR: ${{ runner.temp }}/fluxlimit
         run: bash scripts/scenarios/fluxlimit-redis-slowdown.sh
 
+      # Fails the build unless the whole workflow completes: one delivery,
+      # an acknowledgement, a resolution and a generated postmortem.
+      - name: Incident workflow end to end
+        env:
+          FLUXLIMIT_DIR: ${{ runner.temp }}/fluxlimit
+        run: bash scripts/scenarios/incident-workflow-e2e.sh
+
       - name: Diagnostics on failure
         if: failure()
         run: |
           docker exec traya-postgres-1 psql -U traya -d traya \
-            -c "SELECT id, title, status, severity FROM incidents ORDER BY detected_at DESC LIMIT 5" || true
+            -c "SELECT id, title, status, severity, acknowledged_by FROM incidents ORDER BY detected_at DESC LIMIT 5" || true
+          docker exec traya-postgres-1 psql -U traya -d traya \
+            -c "SELECT kind, status, attempts, last_error FROM webhook_deliveries ORDER BY created_at DESC LIMIT 10" || true
+          docker exec traya-postgres-1 psql -U traya -d traya \
+            -c "SELECT kind, published_at, planned_at FROM incident_outbox ORDER BY id DESC LIMIT 10" || true
           tail -100 /tmp/fluxlimit-app.log || true

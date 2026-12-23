@@ -6,10 +6,34 @@ include .env
 export
 endif
 
-.PHONY: up down test build lint hooks seed register-schemas secret token chaos
+.PHONY: up down dev dev-stop test build lint hooks seed register-schemas secret token chaos
+
+# each pane sources .env itself, the tmux server may predate it
+ENV = set -a; . ./.env; set +a;
 
 up:
 	$(COMPOSE) up -d
+
+# ponytail: tmux over a process manager, panes are individually restartable
+dev:
+	@tmux has-session -t traya 2>/dev/null && exec tmux attach -t traya; \
+	tmux new-session -d -s traya -c $(CURDIR); \
+	tmux send-keys -t traya '$(ENV) ./gradlew :services:telemetry-gateway:bootRun' C-m; \
+	for t in :services:stream-processor:bootRun :services:intelligence:app:bootRun :services:api-bff:bootRun; do \
+		tmux split-window -t traya -c $(CURDIR); \
+		tmux select-layout -t traya tiled; \
+		tmux send-keys -t traya "$(ENV) ./gradlew $$t" C-m; \
+	done; \
+	tmux split-window -t traya -c $(CURDIR); \
+		tmux select-layout -t traya tiled; \
+	tmux send-keys -t traya 'pnpm --filter @traya/dashboard dev' C-m; \
+	tmux select-layout -t traya tiled; \
+	tmux attach -t traya
+
+# bootRun apps are children of the gradle daemon, killing the pane leaves them holding ports
+dev-stop:
+	-tmux kill-session -t traya
+	-fuser -k 8082/tcp 8083/tcp 8084/tcp 8085/tcp 5173/tcp
 
 down:
 	$(COMPOSE) down

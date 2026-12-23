@@ -25,6 +25,38 @@ groups:
         annotations:
           summary: breaches are failing to persist and retrying
 
+      - alert: TrayaNoSchedulerLeader
+        expr: max(traya_scheduler_leader) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: no intelligence replica owns detection, incidents will not open
+
+      - alert: TrayaSchedulerLeaderFlapping
+        expr: sum(rate(traya_scheduler_leader_losses_total[15m])) > 0.01
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: scheduler leadership is changing hands repeatedly
+
+      - alert: TrayaWebhookDeliveriesAbandoned
+        expr: increase(traya_webhook_dead_total[30m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: incident notifications exhausted their retries and were dropped
+
+      - alert: TrayaOutboxBacklog
+        expr: traya_outbox_pending > 500
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: incident events are not draining, notifications are stalled
+
       - alert: TrayaSustainedLoadShedding
         expr: rate(traya_gateway_signals_shed_total[5m]) > 100
         for: 10m
