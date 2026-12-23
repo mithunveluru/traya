@@ -9,16 +9,21 @@ Phase: 1, evaluation harness. Phase 0 is done except for its two live checks.
 | `make build` | pass, 131 backend tests, 0 failed, 0 skipped, 16 min on one worker |
 | `pnpm lint`, dashboard tests, dashboard build | pass, 8 tests |
 | `ci` workflow | green on `9d716ed` |
-| `chaos` workflow | 6 of the last 8 weekly runs passed |
-| `integration-scenarios` workflow | failed in all 9 weekly runs on record |
+| `chaos` workflow | 6 of its last 8 runs passed, disabled by GitHub since 2026-09-21 |
+| `integration-scenarios` workflow | failed in all 9 runs on record, disabled by GitHub since 2026-09-21 |
 | `make up` | not run locally, disk is too small; covered by the workflows |
-| FluxLimit scenario pass rate | pending |
+| FluxLimit scenario pass rate | none; it cannot pass from the public repository, see below |
 
 The integration workflow never set `TRAYA_AUTH_SECRET`, so `intelligence` exited at boot. In the two failed runs checked, the scenario step was skipped. Booting the jar without the variable reproduces the failure.
 
+Fixing that is not enough. The workflow clones the public FluxLimit, whose example sends no telemetry and has Redis switched off, so Traya has nothing to diagnose. The instrumentation the scenario relies on was never published.
+
+`ci` also broke on current runners, because Docker 29 refuses the old Testcontainers client. See D7.
+
 ## Known gaps
 
-- The FluxLimit example contains a `TrayaTelemetry` class and hand-made gauges, so it does not show that Traya works without specific instrumentation
+- The unpublished FluxLimit instrumentation is a `TrayaTelemetry` class with hand-made gauges, so even a passing run would not show that Traya works with a standard setup
+- Scenario cleanup never deletes `incident_series`, so deleting incidents that have rows there fails and the error is hidden
 
 ## Phase 1 so far
 
@@ -45,11 +50,11 @@ Held-out exposure: before the split existed, the first rows of four cases now he
 
 ## Next
 
-- Record the FluxLimit pass rate and run `chaos`
 - First `ci` benchmark run, then agreement between speed 1 and the chosen speed on a few cases
 - Publish development scores before any logic change
+- Run the FluxLimit scenario on its public code with the standard OpenTelemetry Java agent and record the pass rate
+- Run `chaos`
 
 ## Blockers
 
-- Pushing workflow files needs a GitHub login with the `workflow` scope
-- `chaos` and `integration-scenarios` were disabled by GitHub after 60 days without activity
+- `chaos` and `integration-scenarios` have to be enabled again before they can run

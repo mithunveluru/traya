@@ -4,11 +4,11 @@ Newest last. Each entry says what, why and what was rejected.
 
 ## D1 Start from the audited commit
 
-Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work.
+Work starts from `9d716ed`, the commit the audit was written against, so findings and line references match. New Postgres migrations start at `V10` to leave room for parallel work. A database that already has `V10` refuses a lower number, so parallel work must be renumbered if it lands later.
 
 ## D2 Accelerated replay with an injected clock
 
-Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence reads time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
+Benchmark cases last 12 to 70 minutes and there are 735 of them, so real-time replay of the whole set is not practical. Intelligence will read time from an injectable clock. For evaluation the clock runs faster than real time and telemetry timestamps are shifted onto it with their offsets preserved, which also keeps them inside the 14-day ClickHouse TTL. A few cases are replayed in real time to check both paths agree.
 
 Rejected: shifting timestamps only (too slow), and calling detection as a library (skips the gateway, Kafka and the stores, which is what needs testing).
 
@@ -32,9 +32,11 @@ RCAEval is pinned to Zenodo record `14590730`, which is what the general record 
 
 The full stack plus the OpenTelemetry Demo needs more memory and disk than the development machine has free. Unit tests run locally; full replays, chaos runs and the live demo run in workflows, which also makes the numbers rerunnable by anyone.
 
-## D7. Testcontainers 1.21.4
+## D7 Testcontainers 1.21.4
 
-Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
+Docker 29 refuses the API version Testcontainers 1.20.4 asks for, so every container test fails on current GitHub runners and on any fresh machine. 1.21.4 is the release that fixes it. It is set through `testcontainers.version` in the root build, because Spring Boot's dependency management overrides the version a module asks for.
+
+Rejected: 2.x, which renames modules for no gain here, and pinning `api.version` in a home directory, which a clean clone does not have.
 
 ## D8 Benchmark data from Hugging Face
 

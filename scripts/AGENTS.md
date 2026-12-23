@@ -12,8 +12,8 @@ Checks that need the running stack.
 ## Local Contracts
 
 - Scripts exit non-zero when the claim they test is false
-- State cleanup is limited to the scenario's own tenant and services
-- Integrated apps get no Traya-specific code
+- State cleanup deletes every incident of the scenario's tenant, `tnt_local` by default, and the spans, metrics and detector windows of the scenario's services only
+- New integrations use standard OpenTelemetry and get no Traya-specific code
 
 ## Work Guidance
 

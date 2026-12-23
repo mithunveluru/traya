@@ -11,7 +11,7 @@ Builds the live caller to callee graph from spans.
 ## Local Contracts
 
 - `downstream` means what a service calls (its providers); `upstream` means who calls it
-- Decay runs on span time, so replaying the same spans gives the same graph
+- Decay runs on span time, but flushing and pruning use the current time, so replaying old spans does not rebuild the same graph
 - Database callees are named with a `db:` prefix
 
 ## Work Guidance

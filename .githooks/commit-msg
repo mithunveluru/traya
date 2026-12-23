@@ -5,13 +5,14 @@ reject() {
 }
 
 subject=$(head -1 "$1")
-[ "$(echo "$subject" | wc -w)" -le 7 ] || reject "subject must be 7 words or fewer"
-if echo "$subject" | LC_ALL=C grep -q '[^a-z0-9 ]'; then
+[ "$(printf '%s\n' "$subject" | wc -w)" -le 7 ] || reject "subject must be 7 words or fewer"
+if printf '%s\n' "$subject" | LC_ALL=C grep -q '[^a-z0-9 ]'; then
   reject "lowercase letters numbers and spaces only"
 fi
-if tail -n +2 "$1" | grep -v '^#' | grep -q '[^[:space:]]'; then
+# commit -v appends the diff below a scissors line
+if tail -n +2 "$1" | sed '/^# -* >8 -*$/,$d' | grep -v '^#' | grep -q '[^[:space:]]'; then
   reject "subject line only with no body"
 fi
-if echo "$subject" | grep -qiwE 'ai|claude|anthropic|agents?|assistants?|copilot|chatgpt|gpt|llm|generated|generation'; then
+if printf '%s\n' "$subject" | grep -qiwE 'ai|claude|anthropic|agents?|assistants?|copilot|chatgpt|gpt|llm|generated|generation'; then
   reject "describe the change and not the tools"
 fi
